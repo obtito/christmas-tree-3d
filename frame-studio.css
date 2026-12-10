@@ -1,0 +1,297 @@
+:root {
+    color-scheme: dark;
+    --studio-page: #101113;
+    --studio-panel: #191a1d;
+    --studio-line: #303135;
+    --studio-text: #f0eeea;
+    --studio-muted: #b0ada7;
+    --studio-accent: #e2c8a3;
+    font-family: "Avenir Next", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-width: 0;
+    min-height: 100vh;
+    background: var(--studio-page);
+    color: var(--studio-text);
+}
+
+.studio-shell {
+    width: min(100%, 1500px);
+    margin-inline: auto;
+    padding: clamp(20px, 3.4vw, 48px);
+}
+
+.studio-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 10px 24px;
+    margin-bottom: clamp(16px, 2.5vw, 30px);
+}
+
+.studio-heading {
+    grid-column: 1;
+    min-width: 0;
+}
+
+.studio-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--studio-muted);
+    font-size: 13px;
+    line-height: 1.5;
+    text-decoration: none;
+}
+
+.studio-back:hover {
+    color: var(--studio-text);
+}
+
+.studio-header h1 {
+    margin: 8px 0 0;
+    font-size: clamp(25px, 3vw, 44px);
+    line-height: 1.18;
+    font-weight: 650;
+    letter-spacing: -.025em;
+}
+
+.studio-instructions {
+    grid-column: 1;
+    margin: 0;
+    color: var(--studio-muted);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.studio-actions {
+    display: flex;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-items: center;
+    justify-self: end;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--studio-line);
+    border-radius: 10px;
+    background: var(--studio-panel);
+}
+
+.studio-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--studio-text);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.studio-actions button:hover:not(:disabled) {
+    background: #2b2c30;
+}
+
+.studio-actions button:disabled {
+    opacity: .4;
+    cursor: default;
+}
+
+.studio-actions #studio-zoom-out,
+.studio-actions #studio-zoom-in {
+    font-size: 20px;
+    line-height: 1;
+}
+
+.studio-actions #studio-reset {
+    padding-inline: 13px;
+    white-space: nowrap;
+}
+
+.studio-comparison {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(10px, 1.45vw, 22px);
+}
+
+.studio-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--studio-line);
+    border-radius: 14px;
+    background: var(--studio-panel);
+}
+
+.studio-view {
+    position: relative;
+    height: clamp(368px, 61vh, 680px);
+    height: clamp(368px, 61dvh, 680px);
+    background: radial-gradient(ellipse at 49% 43%, #343436 0%, #242529 58%, #1b1c1f 100%);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.studio-view:active,
+.studio-view.is-dragging {
+    cursor: grabbing;
+}
+
+.studio-back:focus-visible,
+.studio-actions button:focus-visible,
+.studio-view:focus-visible {
+    outline: 2px solid var(--studio-accent);
+    outline-offset: 2px;
+}
+
+.studio-view:focus-visible {
+    z-index: 2;
+    outline-offset: -4px;
+}
+
+.studio-canvas {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.studio-caption {
+    position: relative;
+    z-index: 3;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    align-items: start;
+    gap: 3px 12px;
+    flex: 1;
+    min-height: 75px;
+    padding: 14px clamp(12px, 1.55vw, 23px);
+    border-top: 1px solid var(--studio-line);
+    background: var(--studio-panel);
+}
+
+.studio-caption > :is(h2, p) {
+    grid-column: 2;
+}
+
+.studio-caption h2 {
+    margin: 0;
+    font-size: clamp(14px, 1.45vw, 19px);
+    line-height: 1.35;
+    font-weight: 650;
+}
+
+.studio-caption p {
+    margin: 2px 0 0;
+    color: var(--studio-muted);
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.studio-swatch {
+    display: block;
+    width: 24px;
+    height: 24px;
+    margin-top: 1px;
+    border: 1px solid #ffffff23;
+    border-radius: 5px;
+}
+
+.studio-swatch.walnut {
+    background: linear-gradient(145deg, #4a281e99, #321f16aa), url("frame-materials/walnut-color.webp") center / auto 180%;
+}
+
+.studio-swatch.steel {
+    background:
+        repeating-linear-gradient(0deg, #ffffff20 0 1px, #11162928 1px 2px),
+        linear-gradient(125deg, #626975, #d1d8df 51%, #818993 78%, #adb6c0);
+}
+
+.studio-status {
+    position: absolute;
+    z-index: 4;
+    inset: 38% auto auto 50%;
+    width: max-content;
+    max-width: calc(100% - 28px);
+    transform: translate(-50%, -50%);
+    padding: 10px 15px;
+    border: 1px solid var(--studio-line);
+    border-radius: 8px;
+    background: #161719f2;
+    color: var(--studio-text);
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.5;
+    pointer-events: none;
+}
+
+.studio-status[hidden] {
+    display: none;
+}
+
+@media (max-width: 700px) {
+    .studio-shell {
+        padding: 18px 12px 22px;
+    }
+
+    .studio-view {
+        height: clamp(220px, 65vw, 410px);
+    }
+
+    .studio-card {
+        border-radius: 10px;
+    }
+
+    .studio-caption {
+        min-height: 64px;
+        gap: 3px 7px;
+        padding: 10px;
+    }
+
+    .studio-swatch {
+        width: 15px;
+        height: 15px;
+        margin-top: 2px;
+    }
+}
+
+@media (max-width: 485px) {
+    .studio-header {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-actions {
+        grid-column: 1;
+        grid-row: auto;
+        justify-self: start;
+    }
+
+    .studio-actions button {
+        min-width: 38px;
+        min-height: 36px;
+    }
+
+    .studio-caption p {
+        font-size: 11px;
+    }
+}

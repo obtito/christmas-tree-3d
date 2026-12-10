@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>相框材质对比</title>
+    <link rel="stylesheet" href="frame-studio.css">
+</head>
+<body>
+    <div class="studio-shell">
+        <header class="studio-header">
+            <div class="studio-heading">
+                <a class="studio-back" href="./"><span aria-hidden="true">‹</span> 返回圣诞树</a>
+                <h1>相框材质对比</h1>
+            </div>
+            <p class="studio-instructions" id="studio-instructions">拖动任一相框，两款同步旋转。滚轮缩放。</p>
+            <div class="studio-actions" aria-label="视角控制">
+                <button type="button" id="studio-zoom-out" aria-label="缩小相框" title="缩小">−</button>
+                <button type="button" id="studio-zoom-in" aria-label="放大相框" title="放大">＋</button>
+                <button type="button" id="studio-reset" title="恢复初始角度和缩放">重置视角</button>
+            </div>
+        </header>
+        <main class="studio-comparison" id="studio-comparison" aria-label="同光源下的相框对照" aria-busy="true">
+            <article class="studio-card" aria-labelledby="walnut-title">
+                <div class="studio-view" data-finish="walnut" tabindex="0" role="group" aria-label="旋转胡桃木相框" aria-describedby="studio-instructions"></div>
+                <footer class="studio-caption">
+                    <span class="studio-swatch walnut" aria-hidden="true"></span>
+                    <h2 id="walnut-title">胡桃木</h2>
+                    <p>纵向木纹 · 45° 拼角</p>
+                </footer>
+            </article>
+            <article class="studio-card" aria-labelledby="steel-title">
+                <div class="studio-view" data-finish="metal" tabindex="0" role="group" aria-label="旋转拉丝金属相框" aria-describedby="studio-instructions"></div>
+                <footer class="studio-caption">
+                    <span class="studio-swatch steel" aria-hidden="true"></span>
+                    <h2 id="steel-title">拉丝金属</h2>
+                    <p>拉丝纹 · 抛光倒角</p>
+                </footer>
+            </article>
+            <div class="studio-status" id="studio-status" role="status">正在加载相框材质…</div>
+        </main>
+    </div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="winter-frame-wood.js"></script>
+    <script src="winter-frame-metal.js"></script>
+    <script src="winter-frame.js"></script>
+    <script src="frame-studio-controls.js"></script>
+    <script src="frame-studio.js"></script>
+</body>
+</html>
