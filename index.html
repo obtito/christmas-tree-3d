@@ -814,7 +814,7 @@
         <div id="loading-text">正在搭建圣诞场景…</div>
     </div>
 
-    <audio id="xmas-music" loop>
+    <audio id="xmas-music" crossorigin="anonymous" loop>
         <source src="Snowfall%20Serenade.mp3" type="audio/mpeg">
         <source src="https://cdn.pixabay.com/download/audio/2021/11/23/audio_5291c4ea24.mp3" type="audio/mpeg">
         <!-- Fallback source -->
@@ -1030,6 +1030,9 @@
         const gestureNames = { open: '张掌', fist: '握拳', victory: 'V 手势', pinch: '捏合', fireworks: '双手点赞' };
         let currentGesture = null;
         let pendingGesture = null;
+        let pinchHeld = false;
+        let pinchReleaseSince = null;
+        const pinchReleaseRatio = 0.40;
         let gestureStartedAt = 0;
         let manualPreviewUntil = 0;
         let music, musicPlaying = false;
@@ -1038,6 +1041,8 @@
         // 双手控制变量
         let lastHandDistance = 0;
         let currentPhotoScale = 1;
+        const photoFocusDepth = 3.45;
+        const basePhotoSize = 1.30;
         let focusedPhotoCard = null;
         let photoArrival = null;
         
@@ -1050,17 +1055,15 @@
         // Web Audio API lets us analyze audio frequencies in real-time
         // We use this to make particles "dance" to the music!
 
-        let currentTrackName = '在线音频';
-        let audioSourceType = 'url'; // 'url', 'file', 'uploaded'
+        let uploadedMusicUrl = null;
+        let playRequest = 0;
+        let musicErrorReported = false;
 
         function initMusic() {
             music = document.getElementById('xmas-music');
-            music.volume = 0.5; // Set initial volume to 50%
-
-            // Add error handling for audio loading
-            music.addEventListener('error', (e) => {
-                console.error('音频加载失败:', e);
-                updateStatus('⚠️ 音频加载失败 - 请上传MP3或粘贴链接');
+            music.volume = 0.5;
+            music.addEventListener('error', () => {
+                if (music.error) reportMusicError();
             });
 
             // Music play/pause button
@@ -1150,37 +1153,22 @@
                 return;
             }
 
-            updateStatus('⏳ 正在加载音乐文件...');
+            selectMusicSource(URL.createObjectURL(file), file.name, true);
+            event.target.value = '';
+        }
 
-            // Stop current music if playing
-            if (musicPlaying) {
-                music.pause();
-                musicPlaying = false;
-            }
-
-            // Create object URL for the file
-            const fileURL = URL.createObjectURL(file);
-            
-            // Set new source
-            music.src = fileURL;
-            currentTrackName = file.name;
-            audioSourceType = 'uploaded';
-
-            // Update UI
-            document.getElementById('track-name').textContent = currentTrackName;
+        function selectMusicSource(url, name, uploaded = false) {
+            music.pause();
+            setMusicPlaying(false);
+            musicErrorReported = false;
+            music.src = url;
+            if (uploadedMusicUrl) URL.revokeObjectURL(uploadedMusicUrl);
+            uploadedMusicUrl = uploaded ? url : null;
+            document.getElementById('track-name').textContent = name;
             document.getElementById('current-track-info').style.display = 'block';
-            
-            // Close the panel
             setMusicPanelOpen(false);
-
-            // Auto play if music was playing before
-            music.addEventListener('canplay', function onCanPlay() {
-                updateStatus(`✅ 已加载: ${currentTrackName}`);
-                toggleMusic(); // Auto start playing
-                music.removeEventListener('canplay', onCanPlay);
-            }, { once: true });
-
-            console.log('已加载文件:', file.name);
+            updateStatus('正在加载音乐…');
+            playMusic();
         }
 
         // Handle music URL (Suno, etc.)
@@ -1201,40 +1189,7 @@
                 return;
             }
 
-            updateStatus('⏳ 正在加载音乐...');
-
-            // Stop current music if playing
-            if (musicPlaying) {
-                music.pause();
-                musicPlaying = false;
-            }
-
-            // Set new source
-            music.src = url;
-            currentTrackName = url.split('/').pop().split('?')[0] || 'Online Music';
-            audioSourceType = 'url';
-
-            // Update UI
-            document.getElementById('track-name').textContent = currentTrackName;
-            document.getElementById('current-track-info').style.display = 'block';
-
-            // Close the panel
-            setMusicPanelOpen(false);
-
-            // Handle load events
-            music.addEventListener('canplay', function onCanPlay() {
-                updateStatus(`✅ 已加载: ${currentTrackName}`);
-                toggleMusic(); // Auto start playing
-                music.removeEventListener('canplay', onCanPlay);
-            }, { once: true });
-
-            music.addEventListener('error', function onError(e) {
-                updateStatus('❌ 加载失败 - 请检查URL是否正确');
-                alert('音乐加载失败！\n\n可能原因:\n1. URL不正确\n2. 文件不存在\n3. CORS限制\n4. 网络问题\n\n建议: 使用本地文件上传功能');
-                music.removeEventListener('error', onError);
-            }, { once: true });
-
-            console.log('正在加载URL:', url);
+            selectMusicSource(url, new URL(url).pathname.split('/').pop() || '在线音乐');
         }
 
         // Load example music
@@ -1268,53 +1223,55 @@
             }
         }
 
+        function setMusicPlaying(playing) {
+            musicPlaying = playing;
+            document.getElementById('music-button-label').textContent = playing ? '暂停音乐' : '播放音乐';
+            document.getElementById('music-btn').classList.toggle('playing', playing);
+        }
+
+        function reportMusicError() {
+            if (musicErrorReported) return;
+            musicErrorReported = true;
+            setMusicPlaying(false);
+            const remote = music.src && new URL(music.src).origin !== location.origin;
+            const message = remote
+                ? '外链音乐加载失败，请检查音频直链和服务器的跨域权限，或上传本地文件。'
+                : '音乐加载失败，请检查文件位置和音频格式。';
+            updateStatus(message);
+            if (music.hasAttribute('src')) alert(message);
+        }
+
+        async function playMusic() {
+            const request = ++playRequest;
+            initWebAudioAPI();
+            try {
+                // Start both operations in the user activation that selected the track.
+                await Promise.all([
+                    audioContext?.state === 'suspended' ? audioContext.resume() : undefined,
+                    music.play()
+                ]);
+                if (request !== playRequest || music.paused) return;
+                setMusicPlaying(true);
+                updateStatus('🎵 音乐播放中');
+            } catch (error) {
+                if (request !== playRequest || error.name === 'AbortError') return;
+                if (error.name === 'NotAllowedError') {
+                    setMusicPlaying(false);
+                    updateStatus('请点击播放音乐');
+                } else {
+                    reportMusicError();
+                }
+            }
+        }
+
         function toggleMusic() {
-            const musicBtn = document.getElementById('music-btn');
-            const label = document.getElementById('music-button-label');
-            
-            if (musicPlaying) {
-                music.pause();
-                label.textContent = '播放音乐';
-                musicBtn.classList.remove('playing');
-                musicPlaying = false;
-                updateStatus('音乐已暂停');
-                console.log('音乐已暂停');
+            if (music.paused) {
+                playMusic();
             } else {
-                // Initialize Web Audio API on first play
-                initWebAudioAPI();
-                
-                // Resume audio context if suspended (browser policy)
-                if (audioContext && audioContext.state === 'suspended') {
-                    audioContext.resume().then(() => {
-                        console.log('音频上下文已恢复');
-                    });
-                }
-                
-                // Try to play
-                const playPromise = music.play();
-                
-                if (playPromise !== undefined) {
-                    playPromise.then(() => {
-                        // Playback started successfully
-                        label.textContent = '暂停音乐';
-                        musicBtn.classList.add('playing');
-                        musicPlaying = true;
-                        updateStatus('🎵 音乐播放中');
-                        console.log('音乐开始播放');
-                    }).catch(error => {
-                        console.error('播放失败:', error);
-                        updateStatus('❌ 播放失败: ' + error.message);
-                        
-                        // Show helpful error message
-                        if (error.name === 'NotAllowedError') {
-                            alert('浏览器阻止了自动播放。请点击按钮再次尝试。');
-                        } else if (error.name === 'NotSupportedError') {
-                            alert('音频格式不支持。请使用本地MP3文件。\n\n将MP3文件放在同一文件夹，然后修改HTML中的音频源路径。');
-                        } else {
-                            alert('音频加载失败。\n\n建议:\n1. 使用本地MP3文件\n2. 检查网络连接\n3. 尝试其他浏览器（Chrome/Safari）');
-                        }
-                    });
-                }
+                playRequest++;
+                music.pause();
+                setMusicPlaying(false);
+                updateStatus('音乐已暂停');
             }
         }
 
@@ -1445,33 +1402,22 @@
             }
             
             update() {
-                let allDead = true;
-                
-                this.particles.forEach(particle => {
-                    if (particle.life > 0) {
-                        allDead = false;
-                        
-                        // 更新位置
-                        particle.position.add(particle.velocity);
-                        particle.velocity.y -= 0.005; // 重力
-                        
-                        // 更新生命值
-                        particle.life -= particle.decay;
-                        
-                        // 更新网格
-                        particle.mesh.position.copy(particle.position);
-                        particle.mesh.material.opacity = particle.life;
-                    } else {
-                        // 移除死亡粒子
-                        if (particle.mesh) {
-                            scene.remove(particle.mesh);
-                            particle.mesh.geometry.dispose();
-                            particle.mesh.material.dispose();
-                        }
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const particle = this.particles[i];
+                    particle.life -= particle.decay;
+                    if (particle.life <= 0) {
+                        scene.remove(particle.mesh);
+                        particle.mesh.geometry.dispose();
+                        particle.mesh.material.dispose();
+                        this.particles.splice(i, 1);
+                        continue;
                     }
-                });
-                
-                this.dead = allDead;
+                    particle.position.add(particle.velocity);
+                    particle.velocity.y -= 0.005;
+                    particle.mesh.position.copy(particle.position);
+                    particle.mesh.material.opacity = particle.life;
+                }
+                this.dead = this.particles.length === 0;
             }
         }
 
@@ -1528,7 +1474,7 @@
             frameFinish = finish;
             manualPreviewUntil = performance.now() + 1400;
             for (const card of [...samplePhotoCards, ...userPhotoCards]) {
-                photoFrameParts.setBodyFinish(card.userData.frameBody, finish, card.userData.frameOpacity);
+                photoFrameParts.setBodyFinish(card.userData.frameBody, card.userData.mount, finish, card.userData.frameOpacity);
             }
             document.querySelectorAll('#frame-materials button').forEach(button => {
                 button.setAttribute('aria-pressed', String(button.dataset.finish === finish));
@@ -1544,18 +1490,23 @@
                 new THREE.PlaneGeometry(imageWidth, imageHeight),
                 new THREE.MeshBasicMaterial({ map: texture })
             );
-            artwork.position.z = -0.024;
             const parts = photoFrameParts;
-            const body = parts.createBody(frameFinish);
-            const mat = new THREE.Mesh(parts.matGeometry, parts.matMaterial.clone());
-            mat.position.z = -0.028;
+            artwork.position.z = parts.printDepth;
+            card.userData.artwork = artwork;
+            const mount = parts.mountForAspect(ratio);
+            card.userData.mount = mount;
+            card.userData.printScale = mount.printWidth / imageWidth;
+            const body = parts.createBody(frameFinish, mount);
+            const mat = new THREE.Mesh(mount.mat, parts.matMaterial.clone());
+            const glass = parts.createGlass(mount);
+            card.userData.glass = glass;
             const halo = new THREE.Sprite(parts.haloMaterial.clone());
-            halo.scale.set(2.43, 2.87, 1);
+            halo.scale.set(mount.openingWidth + 0.98, mount.openingHeight + 1.05, 1);
             // Keep the billboard behind the far edge of the tilted photo.
             halo.position.z = -0.36;
             halo.material.userData.opacityFactor = 0.19;
             const frameGroup = new THREE.Group();
-            frameGroup.add(halo, mat, body);
+            frameGroup.add(halo, mat, body, glass);
             card.userData.frameBody = body;
             card.userData.frameMaterials = [...body.material, mat.material, halo.material];
             frameGroup.visible = false;
@@ -1573,8 +1524,20 @@
             beginPhotoFocus(cards[(cards.indexOf(focusedPhotoCard) + 1) % cards.length]);
         }
 
+        function photoFocusLimit(card = focusedPhotoCard) {
+            const geometry = card.userData.frameBody.geometry;
+            if (!geometry.boundingBox) geometry.computeBoundingBox();
+            const { max } = geometry.boundingBox;
+            const height = 2 * Math.tan(camera.fov * Math.PI / 360) * (camera.position.z - photoFocusDepth);
+            return Math.min(height * 0.80 / (max.y * 2), height * camera.aspect * 0.86 / (max.x * 2));
+        }
+
+        function clampPhotoZoom(zoom, limit) {
+            return Math.min(limit / basePhotoSize, 1.95, Math.max(0.5, zoom));
+        }
+
         function beginPhotoFocus(card) {
-            currentPhotoScale = 1;
+            currentPhotoScale = clampPhotoZoom(1, photoFocusLimit(card));
             lastHandDistance = 0;
             focusedPhotoCard = card;
             photoArrival = {
@@ -1597,38 +1560,39 @@
             const columns = Math.ceil(Math.sqrt(cards.length * Math.max(0.45, Math.min(camera.aspect, 1.8))));
             const rows = Math.ceil(cards.length / columns);
             const galleryScale = Math.min(0.86, 5.0 / (columns * 1.95), 3.8 / (rows * 2.35));
-            const focusDepth = 3.45;
-            const focusFrustumHeight = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * (camera.position.z - focusDepth);
-            const focusLimit = Math.min(focusFrustumHeight * 0.80 / photoFrameParts.height,
-                focusFrustumHeight * camera.aspect * 0.86 / photoFrameParts.width);
-            const frameStart = Math.min(0.8, focusLimit * 0.65);
-            const frameFull = Math.min(1.15, focusLimit * 0.88);
             if (userPhotoCards.length) samplePhotoCards.forEach(card => { card.visible = false; });
 
             cards.forEach((card, index) => {
                 const focused = currentMode === 'photo' && focusedPhotoCard === card;
                 if (!focused && !gallery && index >= 5) {
+                    updatePhotoFrame(card, 0, 1);
                     card.visible = false;
                     return;
                 }
                 const arrivalScale = THREE.MathUtils.smoothstep(openingReveal, 0.82, 0.98);
                 card.visible = arrivalScale > 0.001;
                 if (focused) {
+                    const focusLimit = photoFocusLimit(card);
                     const duration = reducedMotion.matches ? 0.28 : 0.95;
                     const arriving = photoArrival.time < duration;
                     photoArrival.time = Math.min(duration, photoArrival.time + delta);
+                    currentPhotoScale = clampPhotoZoom(currentPhotoScale, focusLimit);
                     photoArrival.zoom += (currentPhotoScale - photoArrival.zoom) * ease;
                     const flight = THREE.MathUtils.smoothstep(photoArrival.time / duration, 0, 1);
-                    const size = Math.min(1.30 * photoArrival.zoom, focusLimit);
+                    const size = Math.min(basePhotoSize * photoArrival.zoom, focusLimit);
                     const start = photoArrival.position;
                     card.position.set(start.x * (1 - flight), THREE.MathUtils.lerp(start.y, 0.23, flight),
-                        THREE.MathUtils.lerp(start.z, focusDepth, flight));
+                        THREE.MathUtils.lerp(start.z, photoFocusDepth, flight));
                     card.scale.setScalar(THREE.MathUtils.lerp(photoArrival.scale, size, flight));
                     card.rotation.y = THREE.MathUtils.lerp(photoArrival.yaw, -0.23, flight);
                     card.rotation.x = THREE.MathUtils.lerp(photoArrival.pitch, -0.062, flight);
                     card.rotation.z = photoArrival.roll * (1 - flight);
-                    updatePhotoFrame(card, frameStart, frameFull, true, ease);
-                    if (arriving && photoArrival.time === duration) updateStatus('照片聚焦 · 再捏合换一张');
+                    updatePhotoFrame(card, THREE.MathUtils.smoothstep(flight, 0.42, 0.94), ease);
+                    if (lastHandDistance > 0 || document.getElementById('status').textContent.startsWith('🤲 双手缩放')) {
+                        updateStatus(`🤲 双手缩放: ${Math.round(card.scale.x / basePhotoSize * 100)}%`);
+                    } else if (arriving && photoArrival.time === duration) {
+                        updateStatus('照片聚焦 · 再捏合换一张');
+                    }
                     return;
                 }
 
@@ -1649,16 +1613,22 @@
                 card.rotation.x *= 1 - ease;
                 card.rotation.y += (yaw - card.rotation.y) * ease;
                 card.rotation.z += (roll - card.rotation.z) * ease;
-                updatePhotoFrame(card, frameStart, frameFull, false, ease);
+                updatePhotoFrame(card, 0, ease);
             });
         }
 
-        function updatePhotoFrame(card, start, full, focused, ease) {
-            const amount = THREE.MathUtils.smoothstep(card.scale.x, start, full);
+        function updatePhotoFrame(card, target, ease) {
             const previous = card.userData.frameOpacity;
-            const opacity = Math.min(amount, previous + ((focused ? amount : 0) - previous) * ease);
+            if (previous === target) return;
+            const next = THREE.MathUtils.lerp(previous, target, ease);
+            const opacity = Math.abs(next - target) < 0.001 ? target : next;
             const frame = card.userData.frame;
             card.userData.frameOpacity = opacity;
+            // Keep the print flush with the aperture throughout the transition.
+            const printScale = THREE.MathUtils.lerp(1, card.userData.printScale, opacity);
+            card.userData.artwork.scale.setScalar(printScale);
+            frame.scale.setScalar(printScale / card.userData.printScale);
+            card.userData.glass.material.uniforms.opacity.value = opacity;
             frame.visible = opacity > 0.01;
             if (!frame.visible) return;
             card.userData.frameMaterials.forEach(material => {
@@ -1711,6 +1681,7 @@
                 handCtx.clearRect(0, 0, handCanvas.width, handCanvas.height);
                 document.getElementById('webcam-container').classList.remove('two-hands');
                 currentGesture = pendingGesture = null;
+                pinchHeld = false;
                 lastHandDistance = allowSingleHandAt = 0;
                 setCameraStatus('error', message);
             }
@@ -1789,6 +1760,16 @@
                 const heightToWidth = webcam.videoWidth ? webcam.videoHeight / webcam.videoWidth : 9 / 16;
                 // MediaPipe normalizes x and z by width, and y by height.
                 const poses = detected.map(hand => hand.map(({x, y, z}) => ({x, y: y * heightToWidth, z})));
+                if (pinchHeld) {
+                    const tipsStillTogether = poses.some(hand =>
+                        handDistance(hand[4], hand[8]) < handDistance(hand[0], hand[9]) * pinchReleaseRatio);
+                    if (tipsStillTogether || (!twoHands && now < allowSingleHandAt)) {
+                        pinchReleaseSince = null;
+                    } else {
+                        pinchReleaseSince ??= now;
+                        if (now - pinchReleaseSince >= 115) pinchHeld = false;
+                    }
+                }
                 let gesture = null;
                 if (twoHands && poses.every(isThumbsUp)) gesture = 'fireworks';
                 if (poses.length === 1 && now >= allowSingleHandAt) gesture = recognizeGesture(poses[0]);
@@ -1816,6 +1797,11 @@
             }
             if (gesture === currentGesture || now - gestureStartedAt < 115) return;
             currentGesture = gesture;
+            if (gesture === 'pinch') {
+                if (pinchHeld) return;
+                pinchHeld = true;
+                pinchReleaseSince = null;
+            }
             if (gesture) handleGesture(gesture);
         }
 
@@ -1900,7 +1886,7 @@
             if (!palm) return null;
             const allCurled = fingers.every(pose => pose === 'curled');
             // Once a pinch is confirmed, require a wider separation to release it.
-            const pinchThreshold = currentGesture === 'pinch' ? 0.40 : 0.28;
+            const pinchThreshold = pinchHeld ? pinchReleaseRatio : 0.28;
             const tipsTouch = handDistance(hand[4], hand[8]) < palm * pinchThreshold;
             // A tucked thumb often touches the index finger inside a fist.
             // A compact pinch still reaches beyond the other curled fingers.
@@ -1927,8 +1913,7 @@
             // Depth is relative to each hand's wrist, so only compare image positions.
             const distance = Math.hypot(firstWrist.x - secondWrist.x, firstWrist.y - secondWrist.y);
             if (lastHandDistance > 0 && distance > 0) {
-                currentPhotoScale = Math.max(0.5, Math.min(1.95, currentPhotoScale * distance / lastHandDistance));
-                updateStatus(`🤲 双手缩放: ${Math.round(currentPhotoScale * 100)}%`);
+                currentPhotoScale = clampPhotoZoom(currentPhotoScale * distance / lastHandDistance, photoFocusLimit());
             }
             lastHandDistance = distance;
         }
@@ -1983,6 +1968,7 @@
             setSceneMode('tree', '星尘正在汇聚');
             focusedPhotoCard = null;
             photoArrival = null;
+            pinchHeld = false;
             currentGesture = pendingGesture = null;
             lastHandDistance = 0;
             for (const firework of fireworks) {

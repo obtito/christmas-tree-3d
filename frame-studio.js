@@ -24,17 +24,10 @@ async function startFrameStudio() {
         photograph.encoding = THREE.sRGBEncoding;
         photograph.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
-        const printWidth = 1.42;
-        const printHeight = 1.80;
-        const printAspect = printWidth / printHeight;
-        const imageAspect = photograph.image.width / photograph.image.height;
-        photograph.repeat.set(Math.min(1, printAspect / imageAspect), Math.min(1, imageAspect / printAspect));
-        photograph.offset.set((1 - photograph.repeat.x) / 2, (1 - photograph.repeat.y) / 2);
-
-        const printGeometry = new THREE.PlaneGeometry(printWidth, printHeight);
+        const mount = styles.mountForAspect(photograph.image.width / photograph.image.height);
+        const printGeometry = new THREE.PlaneGeometry(mount.printWidth, mount.printHeight);
         const printMaterial = new THREE.MeshBasicMaterial({ map: photograph, toneMapped: false });
-        const backingGeometry = new THREE.BoxGeometry(1.506, 1.886, 0.018);
-        const backingMaterial = new THREE.MeshStandardMaterial({ color: 0x242625, metalness: 0, roughness: 0.84 });
+        const backing = createFrameBacking(mount);
         const linerMaterial = styles.matMaterial.clone();
         linerMaterial.transparent = false;
         linerMaterial.opacity = 1;
@@ -55,24 +48,21 @@ async function startFrameStudio() {
 
         const models = views.map(view => {
             const object = new THREE.Group();
-            const rails = styles.createBody(view.dataset.finish);
+            const rails = styles.createBody(view.dataset.finish, mount);
             for (const material of rails.material) {
                 material.transparent = false;
                 material.opacity = 1;
                 material.depthWrite = true;
-                material.envMapIntensity = 0.68;
             }
-            const liner = new THREE.Mesh(styles.matGeometry, linerMaterial);
-            liner.position.z = -0.028;
+            const liner = new THREE.Mesh(mount.mat, linerMaterial);
             const print = new THREE.Mesh(printGeometry, printMaterial);
-            print.position.z = -0.024;
-            const backing = new THREE.Mesh(backingGeometry, backingMaterial);
-            backing.position.z = -0.087;
-            object.add(rails, liner, print, backing);
+            print.position.z = styles.printDepth;
+            object.add(rails, liner, print, backing.clone(), styles.createGlass(mount));
             scene.add(object);
             return object;
         });
 
+        const frameBounds = new THREE.Box3().setFromObject(models[0]).getSize(new THREE.Vector3());
         let frameRequested = false;
         let canvasWidth = 0;
         let canvasHeight = 0;
@@ -103,7 +93,7 @@ async function startFrameStudio() {
             if (viewBounds.some(view => view.width < 1 || view.height < 1)) return;
             const narrowestAspect = Math.min(...viewBounds.map(view => view.width / view.height));
             const halfTangent = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
-            const fitDistance = Math.max(styles.height * 0.62, styles.width * 0.61 / narrowestAspect) / halfTangent;
+            const fitDistance = Math.max(frameBounds.y * 0.62, frameBounds.x * 0.61 / narrowestAspect) / halfTangent;
             const { yaw, pitch, zoom } = controls.pose;
             camera.position.set(0, 0, fitDistance / zoom);
             for (const model of models) model.rotation.set(pitch, yaw, 0, 'YXZ');
@@ -140,6 +130,86 @@ async function startFrameStudio() {
         status.textContent = '无法加载 3D 预览，请刷新页面重试。';
         console.error('Frame studio initialization failed:', error);
     }
+}
+
+// The studio allows a full turn. Share the rear hardware across the two display frames.
+function createFrameBacking(mount) {
+    // Pressed fibre and the shallow contact shadow beneath the recessed back.
+    const backingMaterial = new THREE.MeshStandardMaterial({ color: 0x332b24, roughness: 0.94 });
+    backingMaterial.onBeforeCompile = shader => {
+        shader.vertexShader = 'varying vec2 boardUV;\n' + shader.vertexShader.replace(
+            '#include <begin_vertex>', '#include <begin_vertex>\nboardUV = uv;'
+        );
+        shader.fragmentShader = 'varying vec2 boardUV;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+            #include <map_fragment>
+            vec2 paper = boardUV;
+            vec2 cell = floor(paper * vec2(320.0, 620.0));
+            float grain = fract(52.982 * fract(dot(cell, vec2(0.06711, 0.00584))));
+            vec2 edges = min(paper, 1.0 - paper);
+            float light = smoothstep(0.0, 0.035, min(edges.x, edges.y));
+            diffuseColor.rgb *= (0.84 + grain * 0.32) * mix(0.36, 1.0, light);
+        `);
+    };
+    const board = new THREE.Mesh(
+        new THREE.BoxGeometry(mount.openingWidth + 0.018, mount.openingHeight + 0.018, 0.04),
+        backingMaterial
+    );
+    board.position.z = -0.096;
+    const back = new THREE.Group();
+    back.position.z = -0.02;
+    back.rotation.y = Math.PI;
+    board.add(back);
+
+    const brass = new THREE.MeshStandardMaterial({ color: 0xc7a368, metalness: 0.57, roughness: 0.42 });
+    const black = new THREE.MeshStandardMaterial({ color: 0x313031, roughness: 0.64 });
+    const head = new THREE.CylinderGeometry(0.016, 0.019, 0.008, 16);
+    head.rotateX(Math.PI / 2);
+    const slot = new THREE.BoxGeometry(0.023, 0.004, 0.001);
+    function screw(x, y, depth, angle) {
+        const cap = new THREE.Mesh(head, brass);
+        cap.position.set(x, y, depth);
+        const cut = new THREE.Mesh(slot, black);
+        cut.position.z = 0.004;
+        cut.rotation.z = angle;
+        cap.add(cut);
+        back.add(cap);
+    }
+
+    const tab = new THREE.BoxGeometry(0.145, 0.046, 0.011);
+    for (const sign of [-1, 1]) {
+        const edge = sign * mount.openingWidth / 2;
+        for (const y of [-0.29, 0.29]) {
+            const clip = new THREE.Mesh(tab, black);
+            clip.position.set(edge - sign * 0.02, y * mount.openingHeight, 0.019);
+            back.add(clip);
+            screw(edge + sign * 0.027, clip.position.y, 0.028, sign + y);
+        }
+    }
+
+    // A bevelled brass hanger with a recessed, notched opening.
+    const plate = new THREE.Shape();
+    plate.moveTo(-0.154, -0.046);
+    plate.lineTo(0.154, -0.046);
+    plate.absarc(0.154, 0, 0.046, -Math.PI / 2, Math.PI / 2, false);
+    plate.lineTo(-0.154, 0.046);
+    plate.absarc(-0.154, 0, 0.046, Math.PI / 2, 1.5 * Math.PI, false);
+    const hole = new THREE.Path();
+    hole.moveTo(-0.11, -0.025);
+    for (let tooth = 0; tooth < 11; tooth++) {
+        hole.lineTo(-0.10 + 0.02 * tooth, -0.012);
+        hole.lineTo(-0.09 + 0.02 * tooth, -0.025);
+    }
+    hole.lineTo(0.11, 0.022);
+    hole.lineTo(-0.11, 0.022);
+    hole.closePath();
+    plate.holes.push(hole);
+    const hanger = new THREE.Mesh(new THREE.ExtrudeGeometry(plate, {
+        depth: 0.012, bevelSize: 0.002, bevelThickness: 0.002, bevelSegments: 2
+    }), brass);
+    hanger.position.set(0, mount.openingHeight / 2 - 0.115, 0.003);
+    back.add(hanger);
+    for (const side of [-1, 1]) screw(side * 0.154, hanger.position.y, 0.02, side * 0.35);
+    return board;
 }
 
 startFrameStudio();
