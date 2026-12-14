@@ -1,104 +1,70 @@
-function createWinterOpening(THREE, renderer, camera, { needleAnchors, topperCenter }) {
+function createWinterOpening(THREE, renderer, camera, { needleAnchors, topperCenter, garlandPath }) {
     const { treeHeight } = needleAnchors;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x04060c);
     const film = new THREE.Group();
     scene.add(film);
-    // The skeleton uses a smaller local coordinate system. Register it to the
-    // interactive tree before the first frame so both share one fixed camera.
+    // The particle skeleton and the finished branches share a projection throughout the show.
     const scale = treeHeight / 3.52;
     const offset = treeHeight * 0.5 - 1.72 * scale;
     film.scale.setScalar(scale);
     film.position.y = offset;
     const starTarget = { y: (topperCenter.y - offset) / scale, z: topperCenter.z / scale };
-    const dust = createOpeningDust(THREE, film, needleAnchors);
+    const trails = new THREE.Group();
+    film.add(trails);
+    const dust = createOpeningDust(THREE, trails, needleAnchors, garlandPath);
     const atmosphere = createOpeningAtmosphere(THREE, film, starTarget);
-    const title = createTitle();
-    film.add(title);
-
-    const bufferSize = new THREE.Vector2();
-    const { smoothstep: smooth, clamp } = THREE.MathUtils;
-    const handoffAt = 20.65;
-    const duration = handoffAt + 7;
+    const handoffAt = 9.65;
+    const growthSeconds = 9.2;
+    const giftsAt = 17.8; // Last lamp arrives at the foot of the spiral.
+    const duration = giftsAt + 3.4;
+    let encoreTime = null;
 
     function materializeAt(seconds) {
-        return clamp((seconds - handoffAt) / (duration - handoffAt - 0.14), 0, 1);
+        return THREE.MathUtils.clamp((seconds - handoffAt) / growthSeconds, 0, 1);
     }
 
-    function createTitle() {
-        const canvas = document.createElement('canvas');
-        canvas.width = 1400;
-        canvas.height = 340;
-        const ctx = canvas.getContext('2d');
-        const text = 'Merry Christmas';
-        const face = '"Snell Roundhand", "Apple Chancery", "URW Chancery L", "Brush Script MT", cursive';
-        ctx.font = '168px ' + face;
-        const fontSize = Math.min(200, 168 * 1160 / ctx.measureText(text).width);
-        ctx.font = fontSize + 'px ' + face;
-        ctx.textAlign = 'center';
-        const metrics = ctx.measureText(text);
-        const baseline = (canvas.height + metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
-        ctx.shadowColor = 'rgba(255, 192, 119, .85)';
-        ctx.shadowBlur = 18;
-        ctx.fillStyle = '#ffe9c7';
-        ctx.fillText(text, 700, baseline);
-        const material = new THREE.ShaderMaterial({
-            uniforms: {
-                lettering: { value: new THREE.CanvasTexture(canvas) },
-                center: { value: new THREE.Vector2() }, span: { value: new THREE.Vector2() },
-                opacity: { value: 1 }
-            },
-            vertexShader: `
-                uniform vec2 center, span;
-                varying vec2 letterUV;
-                void main() {
-                    letterUV = uv;
-                    gl_Position = vec4(center + position.xy * span, 0.0, 1.0);
-                }
-            `,
-            fragmentShader: `
-                uniform sampler2D lettering;
-                uniform float opacity;
-                varying vec2 letterUV;
-                void main() {
-                    vec4 ink = texture2D(lettering, letterUV);
-                    gl_FragColor = vec4(ink.rgb, ink.a * opacity);
-                }
-            `,
-            transparent: true, depthTest: false, depthWrite: false
-        });
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
-        mesh.frustumCulled = false;
-        mesh.renderOrder = 100;
-        return mesh;
+    // The blades take time to unfurl. Give the lamp just a small head start.
+    function foliageAt(progress) {
+        return THREE.MathUtils.clamp((progress - 0.014) / 0.986, 0, 1);
     }
 
     function render(seconds, interactiveScene, rotation) {
-        renderer.getDrawingBufferSize(bufferSize);
-        const aspect = bufferSize.x / bufferSize.y;
-        const progress = materializeAt(seconds);
-        const backdrop = smooth(seconds, handoffAt, duration - 0.2);
-        const sharingScene = seconds >= handoffAt;
-        const parent = sharingScene ? interactiveScene : scene;
+        encoreTime = null;
+        trails.visible = true;
+        const growth = foliageAt(materializeAt(seconds));
+        // Give the ribbons a gentler lift, then wind down the tree a little
+        // faster. The spark follows the same clock until the first lamp lights.
+        const t = seconds / handoffAt;
+        const cue = seconds < handoffAt ? 5.8 * t * (0.88 + 0.12 * t)
+            : 5.8 + 7 * (seconds - handoffAt) / (growthSeconds + 0.45);
+        const parent = seconds >= handoffAt ? interactiveScene : scene;
         if (film.parent !== parent) parent.add(film);
-        dust.update(seconds, bufferSize.y, rotation, progress);
-        atmosphere.update(seconds, { progress, backdrop });
-
-        const endTitle = seconds >= 19;
-        const text = title.material.uniforms;
-        text.opacity.value = endTitle ? smooth(seconds, 19.25, 20) * (1 - smooth(progress, 0, 0.63)) : 1 - smooth(seconds, 0.93, 1.55);
-        title.visible = text.opacity.value > 0.001;
-        const narrow = aspect < 0.95;
-        text.center.value.set(endTitle ? (narrow ? 0.37 : 0.53) : 0, endTitle ? (narrow ? 0.79 : 0.65) : 0.09);
-        const width = endTitle ? (narrow ? 0.98 : 0.65) : (narrow ? 1.69 : 0.96);
-        text.span.value.set(width, width * aspect * 340 / 1400);
-
+        dust.update(cue, renderer.domElement.height, rotation, growth);
+        // Keep the fireworks on their original beat, then answer the last bow with a glint.
+        atmosphere.update(cue, growth, true, seconds - giftsAt);
         renderer.render(parent, camera);
     }
 
     renderer.compile(scene, camera);
     return {
-        duration, handoffAt, materializeAt, render,
+        duration, handoffAt, giftsAt, materializeAt, foliageAt, render,
+        // Play the same four rose-gold bursts again without moving the tree
+        // or constructing hundreds of individual firework meshes on every tap.
+        celebrate(interactiveScene) {
+            if (encoreTime !== null) return;
+            encoreTime = 10.35;
+            trails.visible = false;
+            interactiveScene.add(film);
+        },
+        updateCelebration(delta, showStar) {
+            if (encoreTime === null) return;
+            encoreTime += delta;
+            atmosphere.update(encoreTime, 1, showStar);
+            if (encoreTime >= 13) {
+                film.parent?.remove(film);
+                encoreTime = null;
+            }
+        },
         createGestureDust(interactiveScene) {
             const layer = new THREE.Group();
             layer.scale.setScalar(scale);
@@ -108,6 +74,9 @@ function createWinterOpening(THREE, renderer, camera, { needleAnchors, topperCen
             interactiveScene.add(layer);
             return gestureDust;
         },
-        detach() { film.parent?.remove(film); }
+        detach() {
+            encoreTime = null;
+            film.parent?.remove(film);
+        }
     };
 }

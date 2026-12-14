@@ -8,71 +8,6 @@ function createOpeningAtmosphere(THREE, group, starTarget) {
         return seed / 4294967296;
     }
 
-    // Fade in the ridge at the height of the interactive scene's distant mountains.
-    const skyCanvas = document.createElement('canvas');
-    skyCanvas.width = 1024;
-    skyCanvas.height = 512;
-    const sky = skyCanvas.getContext('2d');
-    sky.fillStyle = '#000';
-    sky.fillRect(0, 0, skyCanvas.width, skyCanvas.height);
-    for (let i = 0; i < 2600; i++) {
-        const strength = random() ** 3;
-        const radius = 0.3 + 0.64 * strength;
-        sky.fillStyle = 'rgba(202,222,248,' + (0.15 + 0.66 * strength) + ')';
-        sky.beginPath();
-        sky.arc(random() * 1024, random() * 512, radius, 0, Math.PI * 2);
-        sky.fill();
-    }
-    const stars = new THREE.CanvasTexture(skyCanvas);
-    stars.wrapS = THREE.RepeatWrapping;
-    const skyMaterial = new THREE.ShaderMaterial({
-        uniforms: { clock, stars: { value: stars }, skyOpacity: { value: 1 } },
-        transparent: true,
-        depthWrite: false,
-        vertexShader: `
-            varying vec2 frame;
-            varying float aspect;
-            void main() {
-                frame = uv;
-                aspect = projectionMatrix[1][1] / projectionMatrix[0][0];
-                gl_Position = vec4(position.xy, 0.999999, 1.0);
-            }
-        `,
-        fragmentShader: `
-            varying vec2 frame;
-            varying float aspect;
-            uniform float clock;
-            uniform float skyOpacity;
-            uniform sampler2D stars;
-
-            void main() {
-                vec2 p = (frame - 0.5) * vec2(aspect, 1.0);
-                float land = smoothstep(8.0, 15.4, clock);
-                const float horizon = 0.44;
-                float ridge = horizon + 0.014 * sin(p.x * 6.4) + 0.008 * cos(p.x * 12.6 + 1.0)
-                                      + 0.005 * sin(p.x * 27.0) + 0.0015 * sin(p.x * 71.0);
-                float above = frame.y - ridge;
-                float skySide = smoothstep(-0.012, 0.012, above);
-                float vignette = 1.0 - smoothstep(0.15, 1.35, length(p * vec2(0.75, 1.0)));
-                vec3 night = vec3(0.009, 0.017, 0.024) + vec3(0.007, 0.010, 0.011) * vignette;
-                vec3 upper = vec3(0.028, 0.044, 0.063);
-                upper += exp(-max(0.0, above) * 8.0) * vec3(0.075, 0.056, 0.048);
-                upper += exp(-max(0.0, above) * 24.0) * vec3(0.028, 0.031, 0.054);
-                vec3 lower = vec3(0.018, 0.023, 0.034) + vec3(0.012, 0.013, 0.020) *
-                             smoothstep(0.02, 0.31, -above);
-                vec3 color = mix(night, mix(lower, upper, skySide), land) * (0.66 + 0.34 * vignette);
-                vec2 address = vec2(0.5 + p.x * 0.5, frame.y);
-                float starsVisible = (0.035 + 0.80 * smoothstep(12.7, 18.8, clock)) * mix(1.0, skySide, land);
-                color += texture2D(stars, address).rgb * starsVisible;
-                gl_FragColor = vec4(color, skyOpacity);
-            }
-        `
-    });
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), skyMaterial);
-    screen.frustumCulled = false;
-    screen.renderOrder = -100;
-    group.add(screen);
-
     function lightMap(draw) {
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = 512;
@@ -123,7 +58,6 @@ function createOpeningAtmosphere(THREE, group, starTarget) {
         group.add(sprite);
         return sprite;
     }
-    const seedStar = billboard(starMap, 0, 0, 4);
     const topStar = billboard(starMap, starTarget.y, starTarget.z, 6);
     const topStreak = billboard(streakMap, starTarget.y, starTarget.z, 7);
     const mistMap = lightMap(glow => {
@@ -137,10 +71,10 @@ function createOpeningAtmosphere(THREE, group, starTarget) {
     // Trails share a trajectory with each ember and use short temporal offsets.
     const positions = [], motion = [], launches = [], colors = [];
     const fireworks = [
-        [-1.84, 2.13, -1.32, 18.72, 0.71, 190, false],
-        [0.11, 2.31, -1.95, 19.10, 1.03, 280, true],
-        [-1.36, 1.83, -0.80, 19.51, 0.92, 220, true],
-        [1.75, 1.97, -2.05, 20.13, 0.57, 145, false]
+        [-1.39, 1.59, -1.32, 10.35, 0.62, 185, false],
+        [1.81, 1.72, -1.95, 10.64, 0.95, 250, true],
+        [-1.95, 1.08, -0.80, 11.1, 0.55, 160, true],
+        [2.26, 1.21, -2.05, 11.26, 0.5, 150, false]
     ];
     for (const [x, y, z, start, radius, count, cool] of fireworks) {
         for (let i = 0; i < count; i++) {
@@ -148,7 +82,7 @@ function createOpeningAtmosphere(THREE, group, starTarget) {
             const elevation = random() * 2 - 1;
             const speed = radius * (0.73 + 0.39 * random());
             const flat = Math.sqrt(1 - elevation * elevation);
-            const color = cool && random() < 0.72 ? [0.55, 0.78, 1] : [1, 0.66 + 0.18 * random(), 0.39];
+            const color = cool && random() < 0.72 ? [1.0, 0.43, 0.70] : [1, 0.66 + 0.18 * random(), 0.39];
             const duration = 0.80 + random() * 0.83;
             const flicker = random();
             for (let trail = 0; trail < 4; trail++) {
@@ -179,18 +113,21 @@ function createOpeningAtmosphere(THREE, group, starTarget) {
                 vec3 point = position + flight * (1.0 - exp(-2.8 * t));
                 point.y -= 0.14 * t * t;
                 float live = step(0.0, age) * (1.0 - smoothstep(launch.y * 0.4, launch.y, t));
-                lightColor = mix(tint, vec3(1.0,0.91,0.76), exp(-t*18.0)) *
+                lightColor = 1.48 * mix(tint, vec3(1.0,0.91,0.76), exp(-t*18.0)) *
                              live * (1.0-launch.z*0.22) * (0.72+0.28*sin(t*16.0+launch.w*18.0));
                 vec4 eye = modelViewMatrix * vec4(point, 1.0);
                 gl_Position = projectionMatrix * eye;
-                gl_PointSize = clamp(bufferHeight * 0.022 / max(1.0, -eye.z), 1.0, 3.5);
+                gl_PointSize = clamp(bufferHeight * (0.049 + 0.018 * launch.w - 0.005 * launch.z) / max(1.0, -eye.z), 1.4, 8.0);
             }
         `,
         fragmentShader: `
             varying vec3 lightColor;
             void main() {
-                float light = 1.0 - smoothstep(0.04, 0.50, length(gl_PointCoord - 0.5));
-                gl_FragColor = vec4(lightColor, light);
+                float radius = length(gl_PointCoord - 0.5);
+                float light = 0.70 * (1.0 - smoothstep(0.04, 0.28, radius)) + 0.30 * (1.0 - smoothstep(0.08, 0.5, radius));
+                // Fade coverage with the ember. Dead embers must leave the sky transparent.
+                float energy = min(1., max(lightColor.r, max(lightColor.g, lightColor.b)));
+                gl_FragColor = vec4(lightColor / max(energy, 0.0001), light * energy);
             }
         `
     }));
@@ -202,36 +139,32 @@ function createOpeningAtmosphere(THREE, group, starTarget) {
     bursts.renderOrder = 3;
     group.add(bursts);
 
-    function update(seconds, { progress, backdrop }) {
+    function update(seconds, progress, showStar = true, giftTime = null) {
         clock.value = seconds;
-        skyMaterial.uniforms.skyOpacity.value = 1 - backdrop;
-        screen.visible = backdrop < 1;
-        const build = smooth(seconds, 2.03, 6.16);
-        const centerLight = smooth(seconds, 1.89, 2.32) * (1 - smooth(seconds, 5.95, 6.57));
-        seedStar.visible = centerLight > 0.001;
-        seedStar.material.opacity = centerLight * (0.63 + 0.37 * build);
-        seedStar.scale.setScalar(0.35 + 3.85 * build ** 2.6);
-        seedStar.material.rotation = -0.05 + build * 0.10;
-
-        const ignite = smooth(seconds, 16.97, 17.62);
-        const pulse = smooth(seconds, 17.28, 17.62) * (1 - smooth(seconds, 17.62, 18.22));
+        const ignite = smooth(seconds, 1.92, 2.15);
+        const pulse = smooth(seconds, 1.99, 2.23) * (1 - smooth(seconds, 2.23, 2.88));
+        const glint = giftTime === null ? (seconds - 11.52) / 1.2 : (giftTime - 2.64) / 0.74;
+        const finale = showStar ? smooth(glint, 0, 0.325) * (1 - smooth(glint, 0.325, 1)) : 0;
         const transfer = smooth(progress, 0.035, 0.22);
-        topStar.visible = ignite > 0.001 && transfer < 1;
-        topStar.material.opacity = (1 - transfer) * ignite * (0.87 + 0.13 * pulse);
-        topStar.scale.setScalar(0.68 + 0.94 * pulse);
-        topStreak.visible = pulse > 0.001;
-        topStreak.material.opacity = pulse;
-        topStreak.scale.set(2.85 + pulse * 1.32, 0.98, 1);
+        // The opening spark becomes a small glint on the upper-right rolled edge.
+        topStar.position.x = finale > 0 ? 0.175 : 0;
+        topStar.position.y = starTarget.y + (finale > 0 ? 0.061 : 0);
+        topStar.visible = (ignite > 0 && transfer < 1) || finale > 0;
+        topStar.material.opacity = Math.max((1 - transfer) * ignite * 0.88, finale * 0.74);
+        topStar.scale.setScalar(finale > 0 ? 0.22 + 0.21 * finale : 0.92 + pulse * 1.3);
+        topStreak.visible = pulse > 0;
+        topStreak.material.opacity = pulse * 0.56;
+        topStreak.scale.set(1.5 + pulse * 1.54, 0.71, 1);
 
-        // The reflection arrives with the bottom turn of the descending garland.
-        const pool = smooth(seconds, 14.70, 16.55) * (1 - smooth(progress, 0.71, 0.98));
+        // Leave a little of the light of each dancer on the ice.
+        const pool = (0.34 + 0.66 * smooth(seconds, 4.45, 5.65)) * (1 - smooth(progress, 0.67, 0.99));
         floorGlow.visible = groundHaze.visible = pool > 0.001;
-        floorGlow.material.opacity = 0.50 * pool;
+        floorGlow.material.opacity = 0.42 * pool;
         floorGlow.scale.set(3.25 + pool * 1.45, 0.52, 1);
-        groundHaze.material.opacity = 0.53 * pool * pool;
+        groundHaze.material.opacity = 0.38 * pool;
         groundHaze.scale.set(5.2, 1.60 + pool * 0.25, 1);
-        bursts.visible = seconds >= 18.72;
+        bursts.visible = seconds >= 10.35 && seconds < 13;
     }
-    update(0, { progress: 0, backdrop: 0 });
+    update(0, 0);
     return { update };
 }

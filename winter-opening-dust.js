@@ -1,5 +1,5 @@
-// Each grain leaves the cloud and settles on a branch as the crown grows downwards.
-function createOpeningDust(THREE, group, needleAnchors) {
+// Four trails rise in counterpoint, then unspool from the tip onto the branches.
+function createOpeningDust(THREE, group, needleAnchors, garlandPath) {
     const compact = Math.min(window.innerWidth, window.innerHeight) < 540;
     const count = compact ? 25000 : 46000;
     const tree = new Float32Array(count * 3);
@@ -7,6 +7,10 @@ function createOpeningDust(THREE, group, needleAnchors) {
     const grains = new Float32Array(count * 4);
     const tau = Math.PI * 2;
     const tiers = 11;
+    const { roots, tips, treeHeight, treeRadius, growthProfile } = needleAnchors;
+    const scale = treeHeight / 3.52;
+    const offsetY = treeHeight * 0.5 - 1.72 * scale;
+    const lamp = new THREE.Vector3();
     let seed = 1357911;
     function random() {
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -49,13 +53,14 @@ function createOpeningDust(THREE, group, needleAnchors) {
             h = branchRim(tier, anchor) + (across * (0.83 + 0.26 * across) + Math.abs(split) * 0.44) / tiers;
             radius = radiusAt(h) * (0.99 - 0.26 * Math.sin(across * Math.PI)) + normal() * 0.012;
         } else if (strand < 0.88) {
-            // A continuous strand of beads wraps the skeleton. Its width tapers with height.
-            h = 1 - Math.sqrt(random());
-            const turn = h * 4.22;
-            angle = turn * tau + 0.16 * Math.sin(turn * 1.93) + normal() * 0.008;
-            radius = radiusAt(h) * 1.048 + (0.009 + (1 - h) * 0.009) * normal();
-            h += normal() * 0.0027;
-            strandWeight = 0.52 + 0.48 * (0.5 + 0.5 * Math.cos(turn * tau * 69)) ** 5;
+            // Sample the actual drape, including the tighter turn at the foot.
+            // This keeps the stardust and the incoming string light on the same helix.
+            const distance = random();
+            garlandPath.getPointAt(distance, lamp);
+            angle = Math.atan2(lamp.z, lamp.x) + normal() * 0.007;
+            radius = Math.hypot(lamp.x, lamp.z) / scale + 0.009 * normal();
+            h = ((lamp.y - offsetY) / scale + 1.8) / 3.52 + normal() * 0.0017;
+            strandWeight = 0.41 + 0.46 * (0.5 + 0.5 * Math.cos(distance * tau * 128)) ** 5;
         } else {
             // Looser grains sit behind the branches and keep the silhouette translucent.
             h = branchRim(tier, angle) + across * 0.71 / tiers;
@@ -76,15 +81,16 @@ function createOpeningDust(THREE, group, needleAnchors) {
         ], i * 3);
         grains.set([random(), random(), random(), strandWeight], i * 4);
     }
+    // Reserve one unscattered point at the head of each ribbon.
+    for (let lane = 0; lane < 4; lane++) {
+        grains.set([lane / 4, 0.5, 0, -2], lane * 4);
+    }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(tree, 3));
     geometry.setAttribute('nebula', new THREE.BufferAttribute(cloud, 3));
     geometry.setAttribute('grain', new THREE.BufferAttribute(grains, 4));
 
     // Build a local spatial index once. The cinematic tree uses a different unit scale and origin.
-    const { roots, tips, treeHeight, treeRadius } = needleAnchors;
-    const scale = treeHeight / 3.52;
-    const offsetY = treeHeight * 0.5 - 1.72 * scale;
     const cell = treeHeight / 32;
     const halfXZ = Math.ceil(treeRadius / cell) + 3;
     const halfY = Math.ceil(treeHeight / (2 * cell)) + 3;
@@ -141,7 +147,7 @@ function createOpeningDust(THREE, group, needleAnchors) {
         buds[i * 4] = roots[n] / scale;
         buds[i * 4 + 1] = (roots[n + 1] - offsetY) / scale;
         buds[i * 4 + 2] = roots[n + 2] / scale;
-        buds[i * 4 + 3] = 0.76 * down + 0.052 * reach;
+        buds[i * 4 + 3] = Math.min(growthProfile.lastBud, growthProfile.descent * down + growthProfile.radial * reach);
         ends[j] = tips[n] / scale;
         ends[j + 1] = (tips[n + 1] - offsetY) / scale;
         ends[j + 2] = tips[n + 2] / scale;
@@ -152,8 +158,8 @@ function createOpeningDust(THREE, group, needleAnchors) {
     const material = new THREE.ShaderMaterial({
         uniforms,
         transparent: true,
-        // Keep the glow visible on the tips of the translucent, partly grown needles.
-        depthTest: false,
+        // Only grains on the near side should shine through the developing foliage.
+        depthTest: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         vertexShader: `
@@ -172,18 +178,27 @@ function createOpeningDust(THREE, group, needleAnchors) {
             varying float opacity;
             varying float haze;
             varying float gem;
-            mat2 turn(float a) {
-                float s = sin(a), c = cos(a);
-                return mat2(c,s,-s,c);
+            varying float flare;
+            #ifdef GESTURE_DUST
+                varying vec4 mote;
+            #endif
+            float ribbonAngle(float lane, float beat, float descent) {
+                return lane * 1.5707963 + 3.58 * beat + 0.38 * sin(beat * 2.8 + lane) + 9.5 * descent;
             }
             void main() {
+                flare = 0.0;
                 float level = clamp((position.y + 1.8) / 3.52, 0.0, 1.0);
                 vec3 branch = position;
                 float belowTip = 1.0 - level;
                 float branchAngle = atan(branch.z, branch.x);
                 float bindingProgress = solidProgress;
+                float voice = floor(grain.x * 4.0);
+                vec3 rose = vec3(1.0, 0.15, 0.44);
+                vec3 pearl = vec3(1.0, 0.78, 0.71);
+                vec3 gold = vec3(1.0, 0.58, 0.19);
+                vec3 ice = vec3(0.32, 0.61, 1.0);
+                vec3 ribbon = voice < 1.0 ? rose : voice < 2.0 ? gold : voice < 3.0 ? ice : pearl;
                 #ifdef GESTURE_DUST
-                float burst = 1.0;
                 bindingProgress *= 1.0 - scatterAmount;
                 // Keep the same winding direction when the hand reverses midway.
                 // Time only adds a little continuous eddy at the dispersed end.
@@ -203,23 +218,47 @@ function createOpeningDust(THREE, group, needleAnchors) {
                 float gather = 1.0 - spread;
                 float settle = gather;
                 #else
-                float burst = smoothstep(5.92, 6.95 + 0.58 * grain.z, seconds);
-                vec3 mist = nebula;
-                mist.xy = turn((seconds - 6.0) * (0.075 + 0.026 * nebula.z)) * mist.xy;
-                mist.yz = turn(0.11 * sin(seconds * 0.67 + nebula.x)) * mist.yz;
-                mist *= 0.025 + 1.33 * (1.0 - pow(1.0 - burst, 2.3));
-                float arrival = 10.85 + 4.72 * belowTip + 0.18 * grain.z;
-                float gather = smoothstep(arrival - 1.55, arrival - 0.24, seconds);
-                float settle = smoothstep(arrival - 0.36, arrival + 0.73, seconds);
-                // Feed the growing edge from just above. Its orbit widens on the way down.
-                float drift = 1.0 - settle;
-                float approachRadius = (0.10 + 0.16 * grain.y) * (0.45 + belowTip);
-                float angle = branchAngle - drift * (1.1 + 1.2 * grain.x);
-                float radius = length(branch.xz) + drift * approachRadius;
-                float y = branch.y + drift * (0.22 + 0.22 * grain.y);
-                vec3 orbit = vec3(radius * cos(angle), y, radius * sin(angle));
-                mist.xz = turn(sin(3.14159 * gather) * (0.68 + grain.z * 0.55)) * mist.xz;
-                vec3 p = mix(mist, orbit, gather);
+                // Borrow a section of each trail for each branch. The leading
+                // grains skim the tip first, with the longest tails winding down last.
+                float tail = fract(grain.x * 4.0);
+                float delay = (0.12 + 1.52 * belowTip) * tail;
+                float beat = seconds - delay;
+                float lift = smoothstep(-0.62, 2.08, beat);
+                float descentTime = 3.25 - 1.52 * tail;
+                float down = max(0.0, beat - 2.08) / descentTime;
+                float arrival = 2.08 + 3.25 * belowTip + 0.12 * tail + 0.16 * grain.z;
+                float gather = smoothstep(arrival - 0.38, arrival + 0.12, seconds);
+                float settle = smoothstep(arrival - 0.19, arrival + 0.17, seconds);
+                float angle = ribbonAngle(voice, beat, down);
+                float riseRadius = 1.57 + 0.24 * sin(angle * 1.5 - beat);
+                float radius = (1.0 - lift) * riseRadius + 0.09 + 1.38 * down;
+                float y = mix(-1.53 + 0.30 * sin(angle + voice * 0.95), 1.79, lift) - 3.52 * down;
+                // Tight filaments sit inside a much wider spray of drifting sparks.
+                float feather = 0.013 + 0.17 * pow(grain.z, 5.0) + 0.024 * tail;
+                float fold = floor(7.0 * grain.y) - 3.0;
+                float weave = beat * 5.3 + voice + 0.8 * fold;
+                if (grain.w < -1.0) {
+                    vec4 head = modelViewMatrix * vec4(radius * cos(angle), y, radius * sin(angle), 1.0);
+                    gl_Position = projectionMatrix * head;
+                    gl_PointSize = clamp(0.84 * pixelHeight / max(1.0, -head.z), 1.0, 140.0);
+                    flare = 1.0;
+                    tint = ribbon;
+                    opacity = 1.0 - smoothstep(4.95, 5.36, seconds);
+                    gem = 0.0;
+                    haze = 0.0;
+                    return;
+                }
+                radius += 0.020 * fold * sin(weave) + feather * nebula.x;
+                y += 0.020 * fold * cos(weave) + feather * nebula.y;
+                // Pick the turn once at the arrival beat. Picking the shortest arc
+                // each frame would snap a grain when it crossed the opposite meridian.
+                float landing = arrival - delay;
+                float target = ribbonAngle(voice, landing, (landing - 2.08) / descentTime);
+                float turns = floor((target - branchAngle) / 6.283185 + 0.5);
+                angle = mix(angle, branchAngle + turns * 6.283185, gather);
+                radius = mix(radius, length(branch.xz), gather);
+                y = mix(y, branch.y, gather);
+                vec3 p = vec3(radius * cos(angle), y, radius * sin(angle));
                 #endif
                 float catchBud = 0.0;
                 float sprout = 0.0;
@@ -227,7 +266,7 @@ function createOpeningDust(THREE, group, needleAnchors) {
                 if (bindingProgress > 0.0) {
                     float birth = needleBud.w;
                     catchBud = smoothstep(max(0.0, birth - 0.09), birth + 0.030, bindingProgress);
-                    sprout = smoothstep(birth, birth + 0.17, bindingProgress);
+                    sprout = smoothstep(birth, birth + ${growthProfile.duration}, bindingProgress);
                     vec3 bud = needleBud.xyz;
                     // Bright grains ride the exact outward-growing tip for about a second.
                     // Quieter grains distribute themselves along the blade behind it.
@@ -236,48 +275,76 @@ function createOpeningDust(THREE, group, needleAnchors) {
                     vec3 separation = bud - p;
                     vec3 tangent = vec3(-separation.z, 0.12 * length(separation.xz), separation.x);
                     p = mix(p, growingNeedle, catchBud) + tangent * (0.19 * sin(3.14159 * catchBud));
-                    consumed = smoothstep(birth + 0.105, min(1.0, birth + 0.228), bindingProgress);
+                    consumed = smoothstep(birth + 0.063, min(1.0, birth + 0.141), bindingProgress);
                 }
                 vec4 eye = modelViewMatrix * vec4(p, 1.);
                 float whorlDepth = smoothstep(-1.15, 1.15, eye.z - modelViewMatrix[3].z);
                 float flicker = 0.5 + 0.5 * sin(grain.x * 45.0 + seconds * (1.2 + 1.7 * grain.z));
                 gem = max(0.0, grain.w) * settle;
                 float rib = max(0.0, -grain.w) * settle;
-                haze = step(0.987, grain.y) * (1.0 - settle);
+                haze = step(0.992, grain.y) * (1.0 - settle);
                 float wide = pow(grain.y, 5.0);
-                float size = mix(0.008 + 0.033 * wide, 0.008 + 0.015 * wide + gem * 0.007 + rib * 0.012, settle);
-                size += haze * (1.0 - gather) * (0.17 + 0.15 * grain.z);
-                #ifdef GESTURE_DUST
-                size += spread * (0.006 + 0.061 * pow(grain.y, 17.0));
+                float size = mix(0.012 + 0.044 * wide, 0.010 + 0.021 * wide + gem * 0.013 + rib * 0.017, settle);
+                #ifndef GESTURE_DUST
+                size += haze * (1.0 - gather) * (0.13 + 0.12 * grain.z);
                 #endif
                 float px = size * pixelHeight * 1.207 / max(0.65, -eye.z);
                 gl_PointSize = clamp(px, 1.0, 42.0);
                 gl_Position = projectionMatrix * eye;
-                vec3 blue = mix(vec3(0.29, 0.55, 0.94), vec3(0.72, 0.90, 1.), grain.z);
-                vec3 gold = mix(vec3(0.91, 0.49, 0.20), vec3(1.0, 0.86, 0.58), grain.z);
-                float warm = smoothstep(0.61, 0.83, 0.77 * grain.x + 0.23 * sin(nebula.x + nebula.y) * 0.5 + 0.12);
-                tint = mix(blue, gold, warm);
-                tint = mix(tint, mix(vec3(0.65,0.88,1.), vec3(1.,0.82,0.50), grain.x), gem * 0.62);
+                vec3 branchTint = mix(vec3(0.33, 0.48, 0.82), vec3(1.0, 0.53, 0.70), grain.z);
+                vec3 wireTint = mix(vec3(0.60, 0.67, 1.0), pearl, grain.z);
+                tint = mix(ribbon, mix(branchTint, wireTint, step(0.01, grain.w)), settle);
                 float airy = (0.29 + 0.49 * grain.z) * (0.73 + 0.27 * flicker);
-                float woven = (0.21 + 0.39 * grain.z + gem * 0.30 + rib * 0.30) * (0.48 + 0.52 * whorlDepth);
-                // Unbound dust dims while the advancing rim catches the light.
-                #ifdef GESTURE_DUST
-                float freeDust = 1.0;
-                #else
-                float freeDust = 1.0 - 0.975 * smoothstep(9.45, 11.60, seconds);
+                float woven = (0.29 + 0.50 * grain.z + gem * 0.38 + rib * 0.38) * (0.48 + 0.52 * whorlDepth);
+                #ifndef GESTURE_DUST
+                // Preserve the hue at the crossing and let each head trail off softly.
+                float head = 1.0 - smoothstep(0.0, 0.078, tail);
+                float travel = 0.26 + 0.46 * (1.0 - tail) + 0.48 * head;
+                float crest = smoothstep(0.02, 0.68, radius);
+                airy *= travel * mix(0.33, 1.18, crest);
+                airy *= 1.0 + 0.8 * smoothstep(0.90, 1.0, grain.z);
                 #endif
-                float feeding = smoothstep(0.58, 0.95, gather);
-                opacity = mix(airy * mix(freeDust, 1.0, feeding), woven * (0.83 + 0.17 * flicker), settle);
-                opacity *= min(px, 1.) * smoothstep(0.015, 0.40, burst);
+                opacity = mix(airy, woven * (0.83 + 0.17 * flicker), settle);
+                // Leave the unlit cable as fine pearl dust. Its warmer bulbs must
+                // only become conspicuous when the travelling light reaches them.
+                opacity *= 1.0 - 0.55 * settle * step(0.01, grain.w);
+                opacity *= min(px, 1.);
                 opacity *= mix(1., 0.13, haze);
-                // Let each light filament linger just beyond the advancing tips of the solid branches.
+                // Leave a quiet space ahead of the needles for the travelling lamp.
                 float amberBud = catchBud * (1.0 - sprout);
                 tint = mix(tint, vec3(1., 0.79, 0.43), amberBud * 0.80);
                 vec3 freshNeedle = mix(vec3(0.22, 0.65, 0.42), vec3(0.55, 0.87, 0.64), grain.z);
                 tint = mix(tint, freshNeedle, sprout * 0.92);
-                opacity *= (1.0 - consumed) * (1.0 + 0.27 * amberBud);
+                opacity *= (1.0 - consumed) * (1.0 - 0.38 * amberBud);
+                float nearWire = smoothstep(0.0, 0.11, bindingProgress)
+                               * (1.0 - smoothstep(0.01, 0.23, needleBud.w - bindingProgress));
+                opacity *= 1.0 - nearWire * mix(0.40, 0.86, step(0.01, grain.w));
                 #ifdef GESTURE_DUST
-                opacity *= layerWeight;
+                // Preserve the free 3D cloud. Bound the apparent core size separately
+                // from its glow, so a close pass never becomes a large opaque disk.
+                float dust = smoothstep(.015,.72,spread);
+                float nearEye = smoothstep(-14.,-4.,eye.z);
+                float magnitude = pow(grain.y,6.);
+                float sparkle = smoothstep(.994,.9999,grain.y);
+                float phase = grain.z*57. + seconds*(.76+grain.x*1.67);
+                float pulse = .5+.5*sin(phase);
+                float focus = smoothstep(.92,.98,grain.x)*(.21+.79*abs(nearEye*2.-1.));
+                float unit = clamp(pixelHeight / ${compact ? '1110.' : '900.'},.80,3.);
+                float depth = .64+.75*nearEye;
+                float core = (.47 + .84*magnitude + .26*sparkle) * depth;
+                float halo = 2.15 + 3.15*magnitude + sparkle*(2.0+3.5*pulse);
+                float extent = mix(core*halo, 5.0+7.6*magnitude, focus);
+                gl_PointSize = mix(gl_PointSize, max(2.,2.*unit*extent), dust);
+                mote = vec4(dust,gl_PointSize/(2.*core*unit),sparkle,focus);
+                vec3 champagne = vec3(1.,.72,.33);
+                vec3 frost = vec3(.42,.73,1.);
+                vec3 blush = vec3(1.,.51,.72);
+                vec3 glow = mix(frost,blush,smoothstep(.32,.57,grain.z));
+                glow = mix(glow,champagne,smoothstep(.60,.77,grain.z));
+                tint = mix(tint,glow,dust);
+                float intensity = (.12+.34*grain.x+.67*magnitude+.70*sparkle) *
+                    (.68+.45*pulse) * (.64+.59*nearEye);
+                opacity = mix(opacity,intensity,dust)*layerWeight;
                 #endif
             }`,
         fragmentShader: `
@@ -285,10 +352,41 @@ function createOpeningDust(THREE, group, needleAnchors) {
             varying float opacity;
             varying float haze;
             varying float gem;
+            varying float flare;
+            #ifdef GESTURE_DUST
+                varying vec4 mote;
+            #endif
             void main() {
                 vec2 uv = gl_PointCoord * 2. - 1.;
                 float rr = dot(uv,uv);
                 if (rr > 1.) discard;
+                #ifdef GESTURE_DUST
+                if (mote.x > .001) {
+                    vec2 p = abs(uv)*mote.y;
+                    float d = length(p);
+                    float core = 1. - smoothstep(.25,1.12,d);
+                    float glow = .31 * exp(-1.07*d) + .090*exp(-.50*d);
+                    float rays = .0;
+                    if (mote.z > .0) {
+                        rays = exp(-3.65*min(p.x,p.y) - .23*d)*mote.z;
+                    }
+                    float pin = core + (glow + .84*rays)*(1.-rr);
+                    float blur = .30*exp(-5.6*rr);
+                    float power = mix(pin,blur,mote.w);
+                    vec3 color = mix(tint,vec3(1.,.98,.92),(.57*core+.23*mote.z)*(1.-mote.w));
+                    gl_FragColor = vec4(color,opacity*mix(exp(-4.4*rr),power,mote.x));
+                    return;
+                }
+                #endif
+                if (flare > 0.5) {
+                    float radius = sqrt(rr);
+                    float rays = exp(-abs(uv.x * uv.y) * 115.0 - 3.6 * radius);
+                    float bloom = exp(-radius * 5.0);
+                    float core = 1.0 - smoothstep(0.0, 0.16, radius);
+                    gl_FragColor = vec4(mix(tint, vec3(1.0, 0.98, 0.89), core),
+                        opacity * (0.86 * bloom + 1.28 * rays + core) * (1.0 - rr));
+                    return;
+                }
                 float kernel = exp(-rr * mix(4.4, 5.6, haze)) * (1. - smoothstep(0.64, 1., rr));
                 gl_FragColor = vec4(tint * (1. + gem * 0.28), opacity * kernel);
             }`
@@ -323,7 +421,7 @@ function createOpeningDust(THREE, group, needleAnchors) {
             };
         },
         update(seconds, pixelHeight, rotation, solidProgress) {
-            particles.visible = seconds > 5.92 && solidProgress < 1;
+            particles.visible = solidProgress < 1;
             uniforms.seconds.value = seconds;
             uniforms.pixelHeight.value = pixelHeight;
             uniforms.solidProgress.value = solidProgress;

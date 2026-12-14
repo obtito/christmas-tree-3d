@@ -2,810 +2,12 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>柯南的圣诞谜案</title>
-    <style>
-        :root {
-            color-scheme: dark;
-            --bg: #070c18;
-            --surface: rgba(13, 24, 44, 0.88);
-            --line: rgba(149, 183, 236, 0.2);
-            --text: #f3f7ff;
-            --muted: #a7b9d6;
-            --blue: #91bbff;
-            --red: #a62b47;
-            --gutter: clamp(16px, 3vw, 44px);
-        }
-
-        *, *::before, *::after {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            overflow: hidden;
-            background: var(--bg);
-            color: var(--text);
-            font: 14px/1.5 "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-        }
-
-        button, input {
-            font: inherit;
-        }
-
-        button, summary {
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        :is(button, summary, input):focus-visible {
-            outline: 2px solid #b9d5ff;
-            outline-offset: 3px;
-        }
-
-        #canvas-container {
-            position: fixed;
-            inset: 0;
-            isolation: isolate;
-            background: radial-gradient(ellipse at 50% 70%, #102952, #040814 68%);
-        }
-
-        #canvas-container > canvas {
-            position: absolute;
-            inset: 0;
-            display: block;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-        }
-
-        #ui-overlay {
-            position: fixed;
-            inset: 0;
-            display: grid;
-            grid-template-rows: auto minmax(0, 1fr) auto;
-            gap: clamp(12px, 2.3vh, 24px);
-            padding: max(18px, env(safe-area-inset-top)) var(--gutter) max(18px, env(safe-area-inset-bottom));
-            pointer-events: none;
-            z-index: 1;
-            transition: opacity 180ms, visibility 180ms;
-        }
-
-        #ui-overlay.hidden {
-            opacity: 0;
-            visibility: hidden;
-        }
-
-        body.opening #ui-overlay {
-            opacity: 0;
-            visibility: hidden;
-            transition: none;
-        }
-
-        body.opening #canvas-container {
-            background: #030711;
-        }
-
-        #skip-opening {
-            display: none;
-            position: fixed;
-            right: max(18px, env(safe-area-inset-right));
-            bottom: max(18px, env(safe-area-inset-bottom));
-            z-index: 2;
-            padding: 7px 15px;
-            border: 1px solid #e6dbbd50;
-            border-radius: 20px;
-            background: #090d16c2;
-            color: #e7e3da;
-            font-size: 12px;
-            cursor: pointer;
-        }
-
-        body.opening #skip-opening { display: block; }
-
-        #header, .brand, .status-chip, .camera-header, #volume-control {
-            display: flex;
-            align-items: center;
-        }
-
-        #header {
-            justify-content: space-between;
-            gap: 18px;
-            padding-bottom: 16px;
-            border-bottom: 1px solid var(--line);
-        }
-
-        .header-actions {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            max-width: 52%;
-            min-width: 0;
-        }
-
-        .header-actions .status-chip {
-            max-width: 390px;
-        }
-
-        #replay-opening {
-            pointer-events: auto;
-            padding: 7px 12px;
-            border: 1px solid var(--line);
-            border-radius: 999px;
-            background: rgba(12, 23, 43, 0.86);
-            color: var(--text);
-            font-size: 12px;
-            white-space: nowrap;
-            cursor: pointer;
-        }
-
-        #replay-opening:hover {
-            border-color: var(--blue);
-        }
-
-        .brand {
-            min-width: 0;
-            gap: 15px;
-        }
-
-        .detective-mark {
-            position: relative;
-            flex: 0 0 52px;
-            height: 52px;
-            border: 1px solid rgba(145, 187, 255, 0.38);
-            border-radius: 15px;
-            color: #edf4ff;
-            background: linear-gradient(155deg, #284268, #152540);
-            box-shadow: inset 0 1px rgba(201, 224, 255, 0.18), 0 6px 22px rgba(0, 0, 0, 0.24);
-        }
-
-        .detective-glasses {
-            position: absolute;
-            inset: 13px 8px auto;
-            display: flex;
-            justify-content: space-between;
-            height: 15px;
-            background: linear-gradient(currentColor, currentColor) center / 9px 2px no-repeat;
-        }
-
-        .detective-glasses::before, .detective-glasses::after {
-            content: "";
-            width: 15px;
-            border: 2px solid;
-            border-radius: 50%;
-            background: linear-gradient(140deg, rgba(173, 217, 255, 0.35), transparent 60%);
-        }
-
-        .detective-bow {
-            position: absolute;
-            top: 32px;
-            left: 50%;
-            width: 26px;
-            height: 12px;
-            transform: translateX(-50%);
-            background: linear-gradient(150deg, #ff7184, #cc3150);
-            clip-path: polygon(0 0, 44% 34%, 56% 34%, 100% 0, 100% 100%, 56% 66%, 44% 66%, 0 100%);
-        }
-
-        h1, h2, h3, p {
-            margin: 0;
-        }
-
-        h1 {
-            font-size: clamp(21px, 3vw, 32px);
-            font-weight: 760;
-            line-height: 1.18;
-            letter-spacing: 0.025em;
-        }
-
-        .brand p {
-            margin-top: 4px;
-            color: var(--muted);
-            font-size: 12px;
-            letter-spacing: 0.07em;
-        }
-
-        .status-chip {
-            min-width: 0;
-            max-width: min(42%, 390px);
-            gap: 8px;
-            padding: 8px 13px;
-            border: 1px solid var(--line);
-            border-radius: 999px;
-            background: rgba(12, 23, 43, 0.86);
-            color: #dae8fe;
-            font-size: 12px;
-        }
-
-        .status-chip::before, .camera-status::before {
-            content: "";
-            flex: 0 0 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: var(--blue);
-            box-shadow: 0 0 10px rgba(132, 180, 255, 0.75);
-        }
-
-        #status {
-            min-width: 0;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        .side-panels {
-            display: grid;
-            grid-template-columns: minmax(205px, 255px) minmax(0, 1fr) clamp(150px, 17vw, 222px);
-            min-height: 0;
-        }
-
-        #controls, .camera-panel, #music-control, #music-source-panel {
-            border: 1px solid var(--line);
-            border-radius: 16px;
-            background: var(--surface);
-            box-shadow: 0 12px 32px rgba(1, 6, 17, 0.25), inset 0 1px rgba(186, 214, 255, 0.05);
-            backdrop-filter: blur(12px);
-        }
-
-        #controls {
-            grid-column: 1;
-            align-self: center;
-            max-height: 100%;
-            overflow-y: auto;
-            overscroll-behavior: contain;
-            padding: 13px;
-            pointer-events: auto;
-        }
-
-        #controls summary {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 9px;
-            padding: 4px 5px 5px;
-            cursor: pointer;
-            list-style: none;
-            font-weight: 700;
-        }
-
-        #controls summary::-webkit-details-marker {
-            display: none;
-        }
-
-        #controls summary::after {
-            content: "";
-            width: 7px;
-            height: 7px;
-            border-bottom: 1.5px solid var(--muted);
-            border-right: 1.5px solid var(--muted);
-            transform: rotate(45deg);
-        }
-
-        #controls[open] summary::after {
-            transform: translateY(3px) rotate(225deg);
-        }
-
-        .gesture-list {
-            list-style: none;
-            margin: 8px 0 0;
-            padding: 0;
-            display: grid;
-            gap: 4px;
-        }
-
-        .gesture-item {
-            display: grid;
-            grid-template-columns: 34px 1fr auto;
-            align-items: center;
-            gap: 9px;
-            width: 100%;
-            min-height: 44px;
-            padding: 4px 6px;
-            border: 1px solid transparent;
-            border-radius: 9px;
-            color: var(--text);
-            text-align: left;
-            background: transparent;
-        }
-
-        .gesture-action {
-            border-color: rgba(145, 187, 255, 0.16);
-            background: rgba(111, 161, 249, 0.085);
-            cursor: pointer;
-        }
-
-        .gesture-action:hover {
-            background: rgba(111, 161, 249, 0.2);
-        }
-
-        .gesture-arrow {
-            padding-right: 4px;
-            color: var(--blue);
-        }
-
-        .gesture-icon {
-            display: grid;
-            place-items: center;
-            width: 34px;
-            height: 32px;
-            border-radius: 8px;
-            background: rgba(135, 181, 255, 0.1);
-            font-size: 17px;
-            white-space: nowrap;
-        }
-
-        .gesture-icon.pair {
-            font-size: 12px;
-        }
-
-        .gesture-label {
-            display: grid;
-            line-height: 1.35;
-        }
-
-        .gesture-label strong {
-            font-size: 12px;
-            font-weight: 680;
-        }
-
-        .gesture-label small {
-            color: var(--muted);
-            font-size: 11px;
-        }
-
-        .camera-panel {
-            grid-column: 3;
-            align-self: end;
-            padding: 8px;
-        }
-
-        .camera-header {
-            flex-wrap: wrap;
-            justify-content: space-between;
-            gap: 6px;
-            padding: 1px 2px 7px;
-            color: var(--muted);
-            font-size: 11px;
-        }
-
-        .camera-status {
-            display: flex;
-            align-items: center;
-            gap: 5px;
-            white-space: nowrap;
-        }
-
-        .camera-status::before {
-            background: #8599bb;
-            box-shadow: none;
-        }
-
-        .camera-status[data-state="live"]::before {
-            background: #78e3b9;
-            box-shadow: 0 0 9px rgba(120, 227, 185, 0.65);
-        }
-
-        .camera-status[data-state="error"]::before {
-            background: #ff9d9d;
-        }
-
-        #camera-retry {
-            pointer-events: auto;
-            width: 100%;
-            margin-top: 5px;
-        }
-
-        #camera-retry[hidden] { display: none; }
-
-        #webcam-container {
-            position: relative;
-            aspect-ratio: 16 / 9;
-            overflow: hidden;
-            border: 1px solid var(--line);
-            border-radius: 9px;
-            background: radial-gradient(circle, #1a3054, #0a1427 76%);
-            transition: border-color 180ms;
-        }
-
-        #webcam-container.two-hands {
-            border-color: #78e3b9;
-        }
-
-        #webcam, #hand-canvas {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            transform: scaleX(-1);
-        }
-
-        #webcam {
-            object-fit: fill;
-            filter: saturate(0.8) contrast(0.96);
-        }
-
-        .viewfinder {
-            position: absolute;
-            inset: 7px;
-            --corner: rgba(195, 222, 255, 0.8);
-            background:
-                linear-gradient(var(--corner), var(--corner)) left top / 11px 1px,
-                linear-gradient(var(--corner), var(--corner)) left top / 1px 11px,
-                linear-gradient(var(--corner), var(--corner)) right top / 11px 1px,
-                linear-gradient(var(--corner), var(--corner)) right top / 1px 11px,
-                linear-gradient(var(--corner), var(--corner)) left bottom / 11px 1px,
-                linear-gradient(var(--corner), var(--corner)) left bottom / 1px 11px,
-                linear-gradient(var(--corner), var(--corner)) right bottom / 11px 1px,
-                linear-gradient(var(--corner), var(--corner)) right bottom / 1px 11px;
-            background-repeat: no-repeat;
-        }
-
-        .bottom-bar {
-            position: relative;
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-            align-items: center;
-            gap: 12px;
-        }
-
-        #music-control {
-            justify-self: start;
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            padding: 5px;
-            pointer-events: auto;
-        }
-
-        .button {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 7px;
-            min-height: 38px;
-            padding: 7px 11px;
-            border: 1px solid var(--line);
-            border-radius: 9px;
-            background: #1b3050;
-            color: var(--text);
-            font-size: 12px;
-            font-weight: 670;
-            white-space: nowrap;
-            cursor: pointer;
-            transition: background 160ms, border-color 160ms;
-        }
-
-        .button:hover {
-            background: #28466e;
-            border-color: #739acf;
-        }
-
-        #change-music-btn, #close-source-panel {
-            background: transparent;
-            border-color: transparent;
-            color: #c5d7f2;
-        }
-
-        #change-music-btn:hover, #close-source-panel:hover {
-            background: #233959;
-        }
-
-        #music-btn.playing {
-            background: #264a73;
-        }
-
-        #upload-btn {
-            grid-column: 3;
-            justify-self: end;
-            min-height: 48px;
-            padding-inline: 16px;
-            border-color: rgba(255, 143, 166, 0.5);
-            border-radius: 13px;
-            background: linear-gradient(145deg, #b53753, var(--red));
-            box-shadow: 0 6px 24px rgba(149, 29, 60, 0.28);
-            pointer-events: auto;
-        }
-
-        #upload-btn:hover {
-            background: #c74360;
-        }
-
-        #volume-control {
-            gap: 5px;
-            padding: 0 5px;
-            color: var(--muted);
-            font-size: 12px;
-        }
-
-        #volume-slider {
-            width: clamp(42px, 6vw, 75px);
-            margin: 0;
-            accent-color: var(--blue);
-            cursor: pointer;
-        }
-
-        #help-text {
-            display: flex;
-            gap: 13px;
-            color: var(--muted);
-            font-size: 12px;
-            white-space: nowrap;
-        }
-
-        #frame-materials {
-            grid-column: 2;
-            grid-row: 1;
-            justify-self: center;
-            align-items: center;
-            gap: 4px;
-            padding: 5px;
-            border: 1px solid var(--line);
-            border-radius: 13px;
-            background: rgba(9, 16, 32, 0.91);
-            box-shadow: 0 7px 22px rgba(0, 0, 0, 0.35);
-            pointer-events: auto;
-            backdrop-filter: blur(12px);
-        }
-
-        #frame-materials:not([hidden]) {
-            display: flex;
-        }
-
-        #ui-overlay[data-mode="photo"] #help-text {
-            display: none;
-        }
-
-        .finish-option {
-            min-height: 36px;
-            border-color: transparent;
-            background: transparent;
-            color: var(--muted);
-        }
-
-        .finish-option[aria-pressed="true"] {
-            border-color: rgba(166, 194, 237, 0.46);
-            background: #203451;
-            color: var(--text);
-        }
-
-        .finish-swatch {
-            width: 16px;
-            height: 16px;
-            flex-shrink: 0;
-            border-radius: 4px;
-            border: 1px solid rgba(255, 255, 255, 0.3);
-        }
-
-        .finish-swatch.walnut {
-            background: repeating-linear-gradient(174deg, #3d2017 0, #8a5035 2px, #4b2a20 3px, #ac7250 5px);
-        }
-
-        .finish-swatch.metal {
-            background:
-                repeating-linear-gradient(0deg, #11162955 0 1px, transparent 1px 2px),
-                linear-gradient(120deg, #5a6577, #dce4ee 44%, #8c9aae 64%, #4d5769);
-        }
-
-        kbd {
-            display: inline-block;
-            min-width: 20px;
-            padding: 0 4px;
-            border: 1px solid var(--line);
-            border-radius: 4px;
-            background: #12223b;
-            color: #d6e6ff;
-            text-align: center;
-        }
-
-        #music-source-panel {
-            position: absolute;
-            z-index: 2;
-            bottom: calc(100% + 10px);
-            left: 0;
-            display: none;
-            width: min(355px, 100%);
-            max-height: min(70dvh, 475px);
-            overflow-y: auto;
-            overscroll-behavior: contain;
-            padding: 14px;
-            pointer-events: auto;
-        }
-
-        #music-source-panel.show {
-            display: grid;
-            gap: 9px;
-        }
-
-        .source-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-        }
-
-        .source-header h2 {
-            font-size: 16px;
-        }
-
-        #close-source-panel {
-            min-width: 36px;
-            min-height: 36px;
-            padding: 0;
-            font-size: 21px;
-        }
-
-        .source-option {
-            display: grid;
-            gap: 8px;
-            padding: 10px;
-            border: 1px solid var(--line);
-            border-radius: 10px;
-            background: rgba(133, 169, 240, 0.055);
-        }
-
-        .source-option.drag-over {
-            background: rgba(95, 174, 238, 0.2);
-            border-color: var(--blue);
-        }
-
-        .source-label {
-            font-size: 12px;
-            font-weight: 680;
-        }
-
-        .source-note, #current-track-info {
-            font-size: 11px;
-            color: var(--muted);
-        }
-
-        #music-url-input {
-            min-width: 0;
-            width: 100%;
-            padding: 9px 10px;
-            border-radius: 8px;
-            border: 1px solid var(--line);
-            background: #0c172b;
-            color: var(--text);
-        }
-
-        #music-url-input::placeholder {
-            color: #849bbd;
-        }
-
-        #current-track-info {
-            padding: 5px 2px 0;
-            overflow-wrap: anywhere;
-        }
-
-        #loading {
-            position: fixed;
-            inset: 0;
-            display: grid;
-            place-content: center;
-            justify-items: center;
-            gap: 15px;
-            z-index: 3;
-            padding: 22px;
-            background: radial-gradient(ellipse at 50% 40%, #1b3050, var(--bg) 70%);
-            color: var(--muted);
-            text-align: center;
-        }
-
-        .spinner {
-            width: 35px;
-            aspect-ratio: 1;
-            border: 2px solid var(--line);
-            border-top-color: var(--blue);
-            border-radius: 50%;
-            animation: spin 800ms linear infinite;
-        }
-
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-
-        @media (max-width: 960px) {
-            .bottom-bar {
-                grid-template-columns: minmax(0, 1fr) auto;
-            }
-
-            #help-text {
-                display: none;
-            }
-
-            #frame-materials {
-                grid-column: 1 / -1;
-            }
-
-            #ui-overlay[data-mode="photo"] :is(#music-control, #upload-btn) {
-                grid-row: 2;
-            }
-
-            #upload-btn {
-                grid-column: 2;
-            }
-        }
-
-        @media (max-width: 900px), (max-aspect-ratio: 1 / 1), (max-height: 560px) {
-            .side-panels {
-                grid-template-columns: minmax(0, 1fr) auto;
-                align-items: end;
-                gap: 12px;
-            }
-
-            #controls {
-                align-self: end;
-                width: min(100%, 238px);
-            }
-
-            .camera-panel {
-                grid-column: 2;
-                width: clamp(105px, 24vw, 150px);
-            }
-
-            .camera-header {
-                font-size: 10px;
-            }
-
-        }
-
-        @media (max-width: 550px) {
-            #ui-overlay {
-                gap: 10px;
-            }
-
-            #header {
-                align-items: flex-start;
-                flex-direction: column;
-                gap: 10px;
-                padding-bottom: 11px;
-            }
-
-            .brand {
-                gap: 11px;
-            }
-
-            .header-actions {
-                max-width: 100%;
-            }
-
-            .status-chip {
-                max-width: 100%;
-                padding: 5px 10px;
-            }
-
-            #controls {
-                padding: 8px;
-            }
-
-            #music-control {
-                flex-wrap: wrap;
-            }
-
-            #volume-control {
-                gap: 4px;
-                padding-inline: 3px;
-            }
-
-            .button {
-                gap: 4px;
-                padding-inline: 7px;
-            }
-
-            .bottom-bar {
-                gap: 7px;
-            }
-
-            #upload-btn {
-                padding-inline: 9px;
-            }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after {
-                transition: none !important;
-            }
-        }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Pink Noël · 星光为你伴舞</title>
+    <meta name="theme-color" content="#160d20">
+    <link rel="preload" as="image" href="winter-art/lake.webp">
+    <link rel="preload" as="font" type="font/ttf" href="winter-art/GreatVibes-Regular.ttf" crossorigin>
+    <link rel="stylesheet" href="winter.css">
 </head>
 <body>
     <!-- Loading Screen -->
@@ -825,151 +27,134 @@
     <div id="canvas-container" aria-hidden="true">
         <canvas id="winter-backdrop"></canvas>
     </div>
-    <button type="button" id="skip-opening">跳过开场</button>
-
     <main id="ui-overlay">
         <header id="header">
-            <div class="brand">
-                <div class="detective-mark" aria-hidden="true">
-                    <span class="detective-glasses"></span>
-                    <span class="detective-bow"></span>
-                </div>
-                <div>
-                    <h1>柯南的圣诞谜案</h1>
-                    <p>手势互动 · 极光雪夜</p>
-                </div>
+            <div class="brand" aria-label="Pink Noël">
+                <span class="detective-mark" aria-hidden="true">
+                    <span class="detective-glasses"></span><span class="detective-bow"></span>
+                </span>
+                <span>Pink Noël</span>
             </div>
-            <div class="header-actions">
-                <div class="status-chip">
-                    <span id="status" role="status">正在搭建场景</span>
+            <div class="tools">
+                <div id="music-control" class="glass">
+                    <button id="music-btn" type="button" title="播放或暂停音乐 (M)">
+                        <span class="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                        <span id="music-button-label">播放音乐</span>
+                    </button>
+                    <button id="change-music-btn" type="button" data-icon="chevron" title="更换音乐与调节音量" aria-label="音乐设置" aria-expanded="false" aria-controls="music-source-panel"></button>
                 </div>
-                <button type="button" id="replay-opening">重播开场</button>
+                <button id="upload-btn" class="round glass" type="button" data-icon="upload" aria-label="上传照片" title="上传照片"></button>
+                <input type="file" id="file-input" accept="image/*" multiple hidden>
+                <button id="fullscreen" class="round glass" type="button" data-icon="expand" aria-label="全屏欣赏" title="全屏欣赏"></button>
             </div>
         </header>
 
-        <div class="side-panels">
-            <details id="controls" open>
-                <summary>手势指南</summary>
-                <ul class="gesture-list">
-                    <li>
-                        <button type="button" class="gesture-item gesture-action" id="form-tree-btn">
-                            <span class="gesture-icon" aria-hidden="true">✊</span>
-                            <span class="gesture-label"><strong>聚成圣诞树</strong><small>握拳</small></span>
-                            <span class="gesture-arrow" aria-hidden="true">↗</span>
-                        </button>
-                    </li>
-                    <li>
-                        <button type="button" class="gesture-item gesture-action" id="scatter-btn">
-                            <span class="gesture-icon" aria-hidden="true">✋</span>
-                            <span class="gesture-label"><strong>散开粒子</strong><small>张开手掌</small></span>
-                            <span class="gesture-arrow" aria-hidden="true">↗</span>
-                        </button>
-                    </li>
-                    <li>
-                        <button type="button" class="gesture-item gesture-action" id="focus-card-btn">
-                            <span class="gesture-icon" aria-hidden="true">🤏</span>
-                            <span class="gesture-label"><strong>聚焦照片</strong><small>拇指和食指捏合</small></span>
-                            <span class="gesture-arrow" aria-hidden="true">↗</span>
-                        </button>
-                    </li>
-                    <li>
-                        <button type="button" class="gesture-item gesture-action" id="gallery-btn">
-                            <span class="gesture-icon" aria-hidden="true">✌️</span>
-                            <span class="gesture-label"><strong>打开照片画廊</strong><small>比出 V 手势</small></span>
-                            <span class="gesture-arrow" aria-hidden="true">↗</span>
-                        </button>
-                    </li>
-                    <li class="gesture-item">
-                        <span class="gesture-icon" aria-hidden="true">🤲</span>
-                        <span class="gesture-label"><strong>缩放照片</strong><small>双手靠近或拉远</small></span>
-                    </li>
-                    <li class="gesture-item">
-                        <span class="gesture-icon pair" aria-hidden="true">👍👍</span>
-                        <span class="gesture-label"><strong>点亮烟花</strong><small>双手点赞</small></span>
-                    </li>
-                </ul>
-            </details>
+        <section class="greeting" aria-label="圣诞祝福">
+            <div class="heading">
+                <h1><span>Merry</span> <span>Christmas</span></h1>
+                <i class="shine shine-one"></i><i class="shine shine-two"></i><i class="shine shine-three"></i>
+            </div>
+            <div class="flourish" aria-hidden="true"><i></i></div>
+            <p>愿你的每一次起舞，都有星光伴奏。</p>
+            <button type="button" id="read-letter" aria-haspopup="dialog"><span data-icon="letter"></span>拆开圣诞来信<span data-icon="right"></span></button>
+        </section>
 
-            <section class="camera-panel" aria-label="摄像头预览">
-                <div class="camera-header">
-                    <span>手势取景</span>
-                    <span class="camera-status" id="camera-status" role="status" data-state="idle">待启动</span>
-                </div>
-                <div id="webcam-container">
-                    <video id="webcam" autoplay playsinline muted></video>
-                    <canvas id="hand-canvas" width="320" height="180" aria-hidden="true"></canvas>
-                    <div class="viewfinder" aria-hidden="true"></div>
-                </div>
-                <button type="button" id="camera-retry" class="button" hidden>重试手势识别</button>
-            </section>
-        </div>
-
+        <button type="button" id="wish-star" title="点亮树顶的星星" aria-label="点亮树顶的星星，绽放烟花" hidden></button>
+        <div id="status" role="status" class="toast"></div>
         <footer class="bottom-bar">
-            <div id="music-control">
-                <button id="music-btn" class="button" type="button">
-                    <span aria-hidden="true">♪</span><span id="music-button-label">播放音乐</span>
-                </button>
-                <div id="volume-control">
-                    <span aria-hidden="true">◖))</span>
-                    <input type="range" id="volume-slider" min="0" max="100" value="50" aria-label="音乐音量">
-                </div>
-                <button id="change-music-btn" class="button" type="button" aria-expanded="false" aria-controls="music-source-panel">换音乐</button>
+            <div class="replay">
+                <button id="replay-opening" type="button" data-icon="replay">重播开场</button>
+                <button id="skip-opening" type="button" data-icon="skip">跳过开场</button>
             </div>
-
-            <div id="help-text">
-                <span><kbd>H</kbd> 隐藏界面</span>
-                <span><kbd>M</kbd> / <kbd>空格</kbd> 播放或暂停</span>
-            </div>
-
-            <div id="frame-materials" role="group" aria-label="相框材质" hidden>
-                <button class="button finish-option" type="button" data-finish="walnut" aria-pressed="true">
-                    <span class="finish-swatch walnut" aria-hidden="true"></span>胡桃木
-                </button>
-                <button class="button finish-option" type="button" data-finish="metal" aria-pressed="false">
-                    <span class="finish-swatch metal" aria-hidden="true"></span>拉丝金属
-                </button>
-            </div>
-
-            <button id="upload-btn" class="button" type="button">
-                <span aria-hidden="true">▧</span> 上传照片
-            </button>
-            <input type="file" id="file-input" accept="image/*" multiple hidden>
-
-            <section id="music-source-panel" aria-labelledby="music-source-title">
-                <div class="source-header">
-                    <h2 id="music-source-title">更换背景音乐</h2>
-                    <button type="button" id="close-source-panel" class="button" aria-label="关闭音乐面板">×</button>
-                </div>
-                <div class="source-option" id="file-drop-zone">
-                    <p class="source-label">本地音频</p>
-                    <input type="file" id="music-file-input" accept="audio/*" hidden>
-                    <button class="button" type="button" onclick="document.getElementById('music-file-input').click()">选择文件</button>
-                    <p class="source-note">也可以把音频文件拖到这里。</p>
-                </div>
-                <div class="source-option">
-                    <label class="source-label" for="music-url-input">音频链接</label>
-                    <input type="url" id="music-url-input" placeholder="https://example.com/music.mp3">
-                    <button type="button" class="button" onclick="loadMusicFromURL()">加载音乐</button>
-                </div>
-                <button class="button" type="button" onclick="loadExampleMusic()">使用示例音乐</button>
-                <p id="current-track-info" style="display: none;">当前曲目 <span id="track-name"></span></p>
-            </section>
+            <nav id="actions" class="glass" aria-label="切换圣诞树场景">
+                <button type="button" id="form-tree-btn" data-scene="tree" data-icon="tree" title="握拳聚树">聚树</button>
+                <button type="button" id="scatter-btn" data-scene="dispersed" data-icon="spark" title="张开手掌散开粒子">散开</button>
+                <button type="button" id="focus-card-btn" data-scene="photo" data-icon="camera" title="捏合放大照片，再捏合换一张">照片</button>
+                <button type="button" id="gallery-btn" data-scene="gallery" data-icon="gallery" title="比出 V 手势打开画廊">画廊</button>
+            </nav>
+            <button id="gesture-toggle" type="button" class="glass" data-icon="hand" aria-expanded="false" aria-controls="controls">手势互动</button>
         </footer>
+
+        <section id="controls" class="popover glass" aria-label="手势互动" hidden>
+            <div class="source-header">
+                <h2>手势互动</h2>
+                <button type="button" data-icon="close" id="close-gestures" aria-label="收起手势指南"></button>
+            </div>
+            <div id="webcam-container" hidden>
+                <video id="webcam" autoplay playsinline muted></video>
+                <canvas id="hand-canvas" width="320" height="180" aria-hidden="true"></canvas>
+            </div>
+            <div class="guide">
+                <span>握拳</span><span>聚成圣诞树</span>
+                <span>张掌</span><span>散开星尘</span>
+                <span>捏合</span><span>放大或切换照片</span>
+                <span>比出 V</span><span>打开画廊</span>
+                <span>双手开合</span><span>缩放照片</span>
+                <span>双手点赞</span><span>点亮烟花</span>
+            </div>
+            <span id="camera-status" role="status" data-state="idle">开启摄像头后，用手势控制圣诞树。</span>
+            <button type="button" id="camera-retry" class="accent">开启摄像头</button>
+        </section>
+
+        <div id="frame-materials" class="glass" role="group" aria-label="相框材质" hidden>
+            <button type="button" data-finish="walnut" aria-pressed="true"><i></i>胡桃木</button>
+            <button type="button" data-finish="metal" aria-pressed="false"><i></i>拉丝金属</button>
+        </div>
+        <section id="music-source-panel" class="popover glass" aria-labelledby="music-source-title">
+            <div class="source-header">
+                <h2 id="music-source-title">背景音乐</h2>
+                <button type="button" id="close-source-panel" data-icon="close" aria-label="关闭音乐面板"></button>
+            </div>
+            <label id="volume-control">音量<input type="range" id="volume-slider" min="0" max="100" value="50"></label>
+            <div class="source-option" id="file-drop-zone">
+                <input type="file" id="music-file-input" accept="audio/*" hidden>
+                <button class="accent" type="button" onclick="document.getElementById('music-file-input').click()">选择本地音乐</button>
+                <p class="source-note">也可以拖入音频文件</p>
+            </div>
+            <div class="source-option">
+                <input type="url" id="music-url-input" aria-label="音频链接" placeholder="粘贴音频直链">
+                <button type="button" onclick="loadMusicFromURL()">加载</button>
+            </div>
+            <button type="button" onclick="loadExampleMusic()">恢复圣诞原曲</button>
+            <p id="current-track-info" style="display: none;">当前曲目 <span id="track-name"></span></p>
+        </section>
     </main>
 
-    <!-- Three.js and Dependencies -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <dialog id="letter" aria-labelledby="letter-title">
+        <div class="letter-inside">
+            <div class="letter-art" aria-hidden="true"></div>
+            <section class="paper">
+                <button id="close-letter" type="button" data-icon="close" aria-label="收起来信"></button>
+                <div class="postmark" aria-hidden="true">✧　 12 · 25　 ✧</div>
+                <div class="letter-page" aria-live="polite">
+                    <h2 id="letter-title"></h2>
+                    <p id="letter-body"></p>
+                </div>
+                <div class="page-turn">
+                    <button id="letter-prev" type="button" data-icon="left" aria-label="上一页"></button>
+                    <span id="letter-page-no"></span>
+                    <button id="letter-next" type="button"><span id="next-label">下一页</span><span data-icon="right"></span></button>
+                </div>
+            </section>
+        </div>
+    </dialog>
 
-    <script src="winter-backdrop.js"></script>
-    <script src="winter-particles.js"></script>
-    <script src="winter-decor.js"></script>
-    <script src="winter-cards.js"></script>
+    <script src="winter-ui.js"></script>
+
+    <!-- Three.js and Dependencies -->
+    <script src="vendor/three-r128.min.js"></script>
+
+    <script src="winter-backdrop.js?v=20261214"></script>
+    <script src="winter-particles.js?v=20261214"></script>
+    <script src="winter-gifts.js"></script>
+    <script src="winter-decor.js?v=20261214"></script>
+    <script src="winter-cards.js?v=20261214"></script>
     <script src="winter-frame-wood.js"></script>
     <script src="winter-frame-metal.js"></script>
     <script src="winter-frame.js"></script>
-    <script src="winter-opening-dust.js"></script>
-    <script src="winter-opening-atmosphere.js"></script>
-    <script src="winter-opening.js"></script>
+    <script src="winter-opening-dust.js?v=20261214"></script>
+    <script src="winter-opening-atmosphere.js?v=20261214"></script>
+    <script src="winter-opening.js?v=20261214"></script>
 
     <script>
         // ============================================
@@ -1046,8 +231,7 @@
         let focusedPhotoCard = null;
         let photoArrival = null;
         
-        // 烟花效果变量
-        let fireworks = [];
+        const wishStar = document.getElementById('wish-star');
 
         // ============================================
         // LEARNING NOTE: Audio Visualization
@@ -1098,6 +282,7 @@
         }
 
         function setMusicPanelOpen(open) {
+            if (open) setGesturePanel(false);
             document.getElementById('music-source-panel').classList.toggle('show', open);
             document.getElementById('change-music-btn').setAttribute('aria-expanded', String(open));
         }
@@ -1316,7 +501,6 @@
                 antialias: true,
                 alpha: true 
             });
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
             onWindowResize();
             document.getElementById('canvas-container').appendChild(renderer.domElement);
 
@@ -1358,87 +542,26 @@
 
         // ============================================
         // LEARNING NOTE: 烟花粒子系统
-        // ============================================
-        // 烟花由多个粒子组成，每个粒子有自己的速度和生命周期
-
-        class Firework {
-            constructor(x, y, z) {
-                this.particles = [];
-                this.dead = false;
-                
-                // 创建烟花粒子
-                const particleCount = 100;
-                for (let i = 0; i < particleCount; i++) {
-                    // 随机方向
-                    const theta = Math.random() * Math.PI * 2;
-                    const phi = Math.random() * Math.PI;
-                    const speed = Math.random() * 0.2 + 0.1;
-                    
-                    const particle = {
-                        position: new THREE.Vector3(x, y, z),
-                        velocity: new THREE.Vector3(
-                            Math.sin(phi) * Math.cos(theta) * speed,
-                            Math.sin(phi) * Math.sin(theta) * speed,
-                            Math.cos(phi) * speed
-                        ),
-                        life: 1.0,
-                        decay: Math.random() * 0.01 + 0.005
-                    };
-                    
-                    // 创建粒子网格
-                    const geometry = new THREE.SphereGeometry(0.05, 8, 8);
-                    const material = new THREE.MeshBasicMaterial({
-                        color: new THREE.Color().setHSL(Math.random(), 1, 0.5),
-                        transparent: true,
-                        opacity: 1
-                    });
-                    const mesh = new THREE.Mesh(geometry, material);
-                    mesh.position.copy(particle.position);
-                    scene.add(mesh);
-                    
-                    particle.mesh = mesh;
-                    this.particles.push(particle);
-                }
-            }
-            
-            update() {
-                for (let i = this.particles.length - 1; i >= 0; i--) {
-                    const particle = this.particles[i];
-                    particle.life -= particle.decay;
-                    if (particle.life <= 0) {
-                        scene.remove(particle.mesh);
-                        particle.mesh.geometry.dispose();
-                        particle.mesh.material.dispose();
-                        this.particles.splice(i, 1);
-                        continue;
-                    }
-                    particle.position.add(particle.velocity);
-                    particle.velocity.y -= 0.005;
-                    particle.mesh.position.copy(particle.position);
-                    particle.mesh.material.opacity = particle.life;
-                }
-                this.dead = this.particles.length === 0;
-            }
+        function placeWishStar() {
+            if (!winterParticles) return;
+            camera.updateMatrixWorld();
+            const point = winterParticles.topperCenter.clone().project(camera);
+            wishStar.style.left = (1 + point.x) * 50 + '%';
+            wishStar.style.top = (1 - point.y) * 50 + '%';
         }
 
-        function createFirework(x, y, z) {
+        function triggerFireworks() {
             if (openingTime !== null) return;
-            const firework = new Firework(x, y, z);
-            fireworks.push(firework);
-        }
-
-        function updateFireworks() {
-            for (let i = fireworks.length - 1; i >= 0; i--) {
-                fireworks[i].update();
-                if (fireworks[i].dead) {
-                    fireworks.splice(i, 1);
-                }
-            }
+            winterOpening.celebrate(scene);
+            updateStatus('这一场烟花，送给跳舞的你。');
         }
 
         function setSceneMode(mode, message) {
             currentMode = mode;
             document.getElementById('ui-overlay').dataset.mode = mode;
+            document.querySelectorAll('[data-scene]').forEach(button => {
+                button.setAttribute('aria-pressed', String(button.dataset.scene === mode));
+            });
             document.getElementById('frame-materials').hidden = mode !== 'photo';
             winterParticles.setMode(mode);
             winterDecor.setMode(mode);
@@ -1524,12 +647,51 @@
             beginPhotoFocus(cards[(cards.indexOf(focusedPhotoCard) + 1) % cards.length]);
         }
 
+        // Use the rendered print, including its current rotation and in-flight position.
+        // Small prints also get a 44px touch target on the lake.
+        function bindPhotoPicking(canvas) {
+            const ray = new THREE.Raycaster();
+            const pointer = new THREE.Vector2();
+            const center = new THREE.Vector3();
+            function pick(event) {
+                if (openingTime !== null || letter.open) return;
+                const rect = canvas.getBoundingClientRect();
+                const x = event.clientX - rect.left, y = event.clientY - rect.top;
+                pointer.set(x / rect.width * 2 - 1, 1 - y / rect.height * 2);
+                ray.setFromCamera(pointer, camera);
+                const cards = photoCollection().filter(card => card.visible);
+                const hit = ray.intersectObjects(cards.map(card => card.userData.artwork))[0];
+                if (hit) return hit.object.parent;
+                let nearest, distance = 22;
+                for (const card of cards) {
+                    center.setFromMatrixPosition(card.userData.artwork.matrixWorld).project(camera);
+                    const d = Math.hypot((center.x + 1) * rect.width / 2 - x, (1 - center.y) * rect.height / 2 - y);
+                    if (d < distance) {
+                        nearest = card;
+                        distance = d;
+                    }
+                }
+                return nearest;
+            }
+            canvas.addEventListener('pointermove', event => {
+                if (event.pointerType === 'mouse') canvas.style.cursor = pick(event) ? 'pointer' : '';
+            });
+            canvas.addEventListener('click', event => {
+                const card = pick(event);
+                if (!card) return;
+                if (currentMode === 'photo' && focusedPhotoCard === card) previewGesture('victory');
+                else previewGesture('pinch', card);
+            });
+        }
+
         function photoFocusLimit(card = focusedPhotoCard) {
             const geometry = card.userData.frameBody.geometry;
             if (!geometry.boundingBox) geometry.computeBoundingBox();
             const { max } = geometry.boundingBox;
             const height = 2 * Math.tan(camera.fov * Math.PI / 360) * (camera.position.z - photoFocusDepth);
-            return Math.min(height * 0.80 / (max.y * 2), height * camera.aspect * 0.86 / (max.x * 2));
+            const portrait = camera.aspect <= 1;
+            return Math.min(height * (portrait ? 0.51 : 0.74) / (max.y * 2),
+                height * camera.aspect * (portrait ? 0.86 : 0.48) / (max.x * 2));
         }
 
         function clampPhotoZoom(zoom, limit) {
@@ -1552,19 +714,24 @@
             setSceneMode('photo', '正在放大照片…');
         }
 
+        // Stagger the prints just outside the branches so the chosen photo is
+        // always visible when its flight starts, even on narrow phone screens.
+        const printSpots = [[-1.18, 1.15], [1.54, 0.25], [-1.88, -0.91], [1.99, -1.22], [1.1, 1.58]];
         function updatePhotoCards(time, delta, spin, openingReveal = 1) {
             const cards = photoCollection();
             const ease = 1 - Math.exp(-delta * 7.5);
             const gallery = currentMode === 'gallery';
-            const tightWidth = Math.min(1, camera.aspect / 0.67);
-            const columns = Math.ceil(Math.sqrt(cards.length * Math.max(0.45, Math.min(camera.aspect, 1.8))));
+            const portrait = camera.aspect <= 1;
+            const viewSlope = 2 * camera.aspect * Math.tan(camera.fov * Math.PI / 360);
+            const galleryWidth = Math.min(5.1, viewSlope * (camera.position.z - 2) * (portrait ? 0.94 : 0.48));
+            const columns = Math.min(cards.length, Math.ceil(Math.sqrt(cards.length * galleryWidth / 3.8)));
             const rows = Math.ceil(cards.length / columns);
-            const galleryScale = Math.min(0.86, 5.0 / (columns * 1.95), 3.8 / (rows * 2.35));
+            const galleryScale = Math.min(0.94, galleryWidth / (columns * 1.95), 4.3 / (rows * 2.35));
             if (userPhotoCards.length) samplePhotoCards.forEach(card => { card.visible = false; });
 
             cards.forEach((card, index) => {
                 const focused = currentMode === 'photo' && focusedPhotoCard === card;
-                if (!focused && !gallery && index >= 5) {
+                if (!focused && !gallery && index >= printSpots.length) {
                     updatePhotoFrame(card, 0, 1);
                     card.visible = false;
                     return;
@@ -1581,7 +748,7 @@
                     const flight = THREE.MathUtils.smoothstep(photoArrival.time / duration, 0, 1);
                     const size = Math.min(basePhotoSize * photoArrival.zoom, focusLimit);
                     const start = photoArrival.position;
-                    card.position.set(start.x * (1 - flight), THREE.MathUtils.lerp(start.y, 0.23, flight),
+                    card.position.set(start.x * (1 - flight), THREE.MathUtils.lerp(start.y, portrait ? 0.71 : 0.23, flight),
                         THREE.MathUtils.lerp(start.z, photoFocusDepth, flight));
                     card.scale.setScalar(THREE.MathUtils.lerp(photoArrival.scale, size, flight));
                     card.rotation.y = THREE.MathUtils.lerp(photoArrival.yaw, -0.23, flight);
@@ -1591,21 +758,25 @@
                     if (lastHandDistance > 0 || document.getElementById('status').textContent.startsWith('🤲 双手缩放')) {
                         updateStatus(`🤲 双手缩放: ${Math.round(card.scale.x / basePhotoSize * 100)}%`);
                     } else if (arriving && photoArrival.time === duration) {
-                        updateStatus('照片聚焦 · 再捏合换一张');
+                        updateStatus('轻点照片回到画廊 · 捏合换一张');
                     }
                     return;
                 }
 
-                const angle = index * 2.39996 + time * (currentMode === 'tree' ? 0.14 : 0.25) + spin * 0.44;
+                const [side, level] = printSpots[index % printSpots.length];
+                const angle = index * 2.39996 + time * 0.56 + spin * 0.44;
                 const cloud = currentMode === 'dispersed' || currentMode === 'photo';
-                const radius = (cloud ? 3.9 : 2.38) * (0.62 + 0.38 * tightWidth);
                 const available = Math.min(columns, cards.length - Math.floor(index / columns) * columns);
-                const x = gallery ? (index % columns - (available - 1) / 2) * 1.94 * galleryScale : Math.cos(angle) * radius;
-                const y = gallery ? ((rows - 1) / 2 - Math.floor(index / columns)) * 2.28 * galleryScale : -0.68 + Math.sin(index * 2.7 + time * 0.8) * 1.34;
-                const z = gallery ? 2.0 : Math.sin(angle) * (cloud ? 1.65 : 1.14) + 0.65;
-                const size = gallery ? galleryScale : cloud ? 0.31 : 0.21 * arrivalScale;
-                const yaw = gallery ? 0 : Math.cos(angle) * 0.67;
-                const roll = gallery ? 0 : Math.sin(angle * 1.7) * 0.19;
+                const z = gallery ? 2.0 : (cloud ? 1.6 : 0.85) + Math.sin(angle) * 0.16;
+                const edge = viewSlope * (camera.position.z - z) * (portrait ? 0.49 : 0.243) - 0.26;
+                const radius = Math.abs(side) + (cloud ? 1.38 : 0) + Math.cos(angle) * 0.08;
+                const x = gallery ? (index % columns - (available - 1) / 2) * 1.94 * galleryScale
+                    : Math.sign(side) * Math.min(edge, radius);
+                const y = gallery ? ((rows - 1) / 2 - Math.floor(index / columns)) * 2.28 * galleryScale + (portrait ? 0.66 : 0)
+                    : level * (cloud ? 1.45 : 1) + Math.sin(angle) * 0.11;
+                const size = gallery ? galleryScale : cloud ? 0.36 : 0.22 * arrivalScale;
+                const yaw = gallery ? 0 : -0.11 * side + Math.cos(angle) * 0.16;
+                const roll = gallery ? 0 : Math.sin(angle * 1.7) * 0.12;
                 card.position.x += (x - card.position.x) * ease;
                 card.position.y += (y - card.position.y) * ease;
                 card.position.z += (z - card.position.z) * ease;
@@ -1645,7 +816,10 @@
         function setCameraStatus(state, message) {
             if (cameraStatus.dataset.state !== state) cameraStatus.dataset.state = state;
             if (cameraStatus.textContent !== message) cameraStatus.textContent = message;
-            cameraRetry.hidden = state !== 'error';
+            const connected = ['live', 'loading'].includes(state);
+            document.getElementById('webcam-container').hidden = !connected;
+            cameraRetry.textContent = state === 'idle' ? '开启摄像头' : state === 'error' ? '重试摄像头' : '关闭摄像头';
+            document.getElementById('gesture-toggle').classList.toggle('active', connected);
         }
 
         function loadHandsScript() {
@@ -1665,6 +839,7 @@
             return handsScript;
         }
 
+        let stopCamera;
         async function initMediaPipe() {
             if (!['idle', 'error'].includes(cameraStatus.dataset.state)) return;
             webcam = document.getElementById('webcam');
@@ -1673,7 +848,7 @@
             let detector, stream;
             let stopped = false;
 
-            function fail(message) {
+            function stop(message) {
                 if (stopped) return;
                 stopped = true;
                 stream?.getTracks().forEach(track => track.stop());
@@ -1683,20 +858,26 @@
                 currentGesture = pendingGesture = null;
                 pinchHeld = false;
                 lastHandDistance = allowSingleHandAt = 0;
-                setCameraStatus('error', message);
+                stopCamera = null;
+                setCameraStatus(message ? 'error' : 'idle', message || '摄像头已关闭');
             }
 
+            stopCamera = () => stop();
             setCameraStatus('starting', '等待摄像头权限');
             try {
                 if (!navigator.mediaDevices?.getUserMedia) {
-                    fail(window.isSecureContext ? '浏览器不支持摄像头' : '请用 HTTPS 或本机地址');
+                    stop(window.isSecureContext ? '浏览器不支持摄像头' : '请用 HTTPS 或本机地址');
                     return;
                 }
                 stream = await navigator.mediaDevices.getUserMedia({
                     video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
                     audio: false
                 });
-                stream.getVideoTracks()[0].addEventListener('ended', () => fail('摄像头已断开'), { once: true });
+                if (stopped) {
+                    stream.getTracks().forEach(track => track.stop());
+                    return;
+                }
+                stream.getVideoTracks()[0].addEventListener('ended', () => stop('摄像头已断开'), { once: true });
                 webcam.srcObject = stream;
                 await webcam.play();
                 if (stopped) return;
@@ -1722,7 +903,7 @@
                     NotFoundError: '未找到摄像头',
                     NotReadableError: '摄像头无法读取'
                 };
-                fail(cameraErrors[error.name] || (stream ? '手势识别启动或运行失败' : '摄像头启动失败'));
+                stop(cameraErrors[error.name] || (stream ? '手势识别启动或运行失败' : '摄像头启动失败'));
             } finally {
                 if (detector) await detector.close().catch(error => console.error('Gesture model cleanup failed:', error));
             }
@@ -1732,7 +913,7 @@
         // Gesture Recognition
         // ============================================
         function onHandsResults(results) {
-            if (openingTime !== null) return;
+            if (openingTime !== null || letter.open) return;
             handCtx.save();
             handCtx.clearRect(0, 0, handCanvas.width, handCanvas.height);
 
@@ -1918,24 +1099,10 @@
             lastHandDistance = distance;
         }
 
-        // 触发烟花效果
-        function triggerFireworks() {
-            // 在随机位置创建多个烟花
-            for (let i = 0; i < 3; i++) {
-                setTimeout(() => {
-                    const x = (Math.random() - 0.5) * 10;
-                    const y = Math.random() * 5;
-                    const z = (Math.random() - 0.5) * 5;
-                    createFirework(x, y, z);
-                }, i * 200);
-            }
-        }
-
-        function handleGesture(gesture) {
+        function handleGesture(gesture, selectedCard) {
             switch (gesture) {
                 case 'fireworks':
                     triggerFireworks();
-                    updateStatus('👍👍 烟花特效！');
                     break;
                 case 'fist':
                     palmBurst = null;
@@ -1949,19 +1116,21 @@
                     setSceneMode('dispersed', treePhase === 0 ? '星屑散开 · 捏合查看照片' : '圣诞树正在散成星尘');
                     break;
                 case 'pinch':
-                    showPhotoFocus();
+                    if (selectedCard) beginPhotoFocus(selectedCard);
+                    else showPhotoFocus();
                     break;
                 case 'victory':
-                    setSceneMode('gallery', '照片画廊');
+                    setSceneMode('gallery', '轻点一张照片放大');
                     break;
             }
         }
 
-        function previewGesture(gesture) {
+        function previewGesture(gesture, selectedCard) {
+            if (openingTime !== null) finishOpening();
             currentGesture = pendingGesture = null;
             lastHandDistance = 0;
             manualPreviewUntil = performance.now() + 1850;
-            handleGesture(gesture);
+            handleGesture(gesture, selectedCard);
         }
 
         function beginOpening() {
@@ -1971,15 +1140,14 @@
             pinchHeld = false;
             currentGesture = pendingGesture = null;
             lastHandDistance = 0;
-            for (const firework of fireworks) {
-                for (const particle of firework.particles) particle.mesh.visible = false;
-            }
+            wishStar.hidden = true;
             openingTime = 0;
             openingLastFrame = null;
             gestureDust.object.visible = false;
             winterDecor.setGestureTransition(1, 0, false);
             document.body.classList.add('opening');
-            document.getElementById('ui-overlay').inert = true;
+            setGesturePanel(false);
+            setMusicPanelOpen(false);
         }
 
         function finishOpening() {
@@ -1994,9 +1162,7 @@
             winterDecor.setGestureTransition(1, 0, false);
             winterDecor.setOpeningReveal(1);
             document.body.classList.remove('opening');
-            document.getElementById('ui-overlay').inert = false;
             updateStatus('圣诞树已形成');
-            if (cameraStatus.dataset.state === 'idle') requestAnimationFrame(initMediaPipe);
         }
 
         function updateOpening(timestamp) {
@@ -2064,7 +1230,9 @@
             const delta = lastFrameTime ? Math.min(time - lastFrameTime, 0.05) : 1 / 60;
             lastFrameTime = time;
             updateOpening(timestamp);
-            if (!reducedMotion.matches) rotation += delta * CONFIG.treeTurnRate;
+            // Keep the final parcel facing the viewer even on slower devices and replays.
+            if (!reducedMotion.matches) rotation = openingTime === null
+                ? rotation + delta * CONFIG.treeTurnRate : openingTime * CONFIG.treeTurnRate;
             // Let the interactive tree settle behind the last seconds of the opening.
             if (openingTime !== null && openingTime < winterOpening.handoffAt - 2) {
                 winterOpening.render(openingTime, scene, rotation);
@@ -2074,21 +1242,24 @@
             const audioLevel = getAudioLevel();
             const gestureActive = openingTime === null;
             if (gestureActive) advanceTreeTransition(delta);
-            const growth = gestureActive ? THREE.MathUtils.clamp((treePhase - 0.16) / 0.84, 0, 1) : winterOpening.materializeAt(openingTime);
+            const progress = gestureActive ? THREE.MathUtils.clamp((treePhase - 0.16) / 0.84, 0, 1) : winterOpening.materializeAt(openingTime);
+            const growth = winterOpening.foliageAt(progress);
 
-            winterParticles.setOpeningReveal(growth, gestureActive);
+            winterParticles.setOpeningReveal(growth, gestureActive, progress);
             if (gestureActive) {
-                const targetOpacity = currentMode === 'gallery' ? 0.28 : currentMode === 'photo' ? 0.84 : 1;
+                const targetOpacity = currentMode === 'gallery' ? 0.19 : currentMode === 'photo' ? 0.45 : 1;
                 dustOpacity += (targetOpacity - dustOpacity) * (1 - Math.exp(-delta * 4));
                 gestureDust.update({ time: motionTime, pixelHeight: renderer.domElement.height, rotation, growth, scatter: treeScatter, weight: dustOpacity });
                 winterDecor.setGestureTransition(growth, treeScatter, true);
             } else {
-                winterDecor.setOpeningReveal(growth);
+                winterDecor.setOpeningReveal(growth, openingTime - winterOpening.giftsAt);
             }
             winterParticles.update(motionTime, delta, rotation, renderer.domElement.height, audioLevel);
             winterDecor.update(time, rotation, !reducedMotion.matches);
             updatePhotoCards(motionTime, delta, rotation, gestureActive ? 1 : growth);
-            updateFireworks();
+            const starReady = gestureActive && currentMode === 'tree' && growth > 0.25;
+            if (wishStar.hidden === starReady) wishStar.hidden = !starReady;
+            if (gestureActive) winterOpening.updateCelebration(delta, starReady);
 
             if (musicPlaying) {
                 scene.getObjectByName('spotlight1').intensity = 1 + audioLevel * 0.5;
@@ -2102,9 +1273,14 @@
         // ============================================
         // UI Controls
         // ============================================
+        let statusTimer;
         function updateStatus(message) {
             const status = document.getElementById('status');
-            if (status.textContent !== message) status.textContent = message;
+            if (status.textContent === message) return;
+            status.textContent = message;
+            status.classList.toggle('show', !['圣诞树已形成', '星尘正在汇聚'].includes(message));
+            clearTimeout(statusTimer);
+            statusTimer = setTimeout(() => status.classList.remove('show'), 2400);
         }
 
         function toggleUI() {
@@ -2114,10 +1290,24 @@
 
         function onWindowResize() {
             camera.aspect = window.innerWidth / window.innerHeight;
-            const verticalScale = Math.max(1, 0.65 / camera.aspect);
+            const portrait = window.matchMedia('(max-aspect-ratio: 1/1)').matches;
+            const shortScreen = Math.max(0, 725 - window.innerHeight);
+            const verticalScale = portrait ? Math.max(1.335 + shortScreen * 0.001, 0.615 / camera.aspect)
+                : 0.976 + Math.min(0.16, shortScreen * 0.0005);
+            // Reframe the projection once per viewport, never from the animation clock.
+            const centerX = portrait ? 0.5 : 0.637;
+            const centerY = portrait ? 0.546 : 0.466;
+            camera.setViewOffset(window.innerWidth, window.innerHeight,
+                (0.5 - centerX) * window.innerWidth, (0.5 - centerY) * window.innerHeight,
+                window.innerWidth, window.innerHeight);
             camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(27.5)) * verticalScale));
             camera.updateProjectionMatrix();
+            // Use native pixels on Retina screens without allocating an oversized 4K canvas.
+            const maxRatio = Math.sqrt(4600000 / (window.innerWidth * window.innerHeight));
+            const ratio = Math.min(window.devicePixelRatio, portrait ? 2.35 : 2, Math.max(1, maxRatio));
+            if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
             renderer.setSize(window.innerWidth, window.innerHeight);
+            placeWishStar();
         }
 
         // ============================================
@@ -2130,7 +1320,8 @@
         document.getElementById('file-input').addEventListener('change', handlePhotoUpload);
         document.getElementById('replay-opening').addEventListener('click', beginOpening);
         document.getElementById('skip-opening').addEventListener('click', finishOpening);
-        cameraRetry.addEventListener('click', initMediaPipe);
+        wishStar.addEventListener('click', triggerFireworks);
+        cameraRetry.addEventListener('click', () => stopCamera ? stopCamera() : initMediaPipe());
 
         document.getElementById('form-tree-btn').addEventListener('click', () => previewGesture('fist'));
         document.getElementById('scatter-btn').addEventListener('click', () => previewGesture('open'));
@@ -2140,14 +1331,12 @@
             button.addEventListener('click', () => selectFrameFinish(button.dataset.finish));
         });
 
-        const compactLayout = window.matchMedia('(max-width: 900px), (max-aspect-ratio: 1 / 1), (max-height: 560px)');
-        const gestureGuide = document.getElementById('controls');
-        gestureGuide.open = !compactLayout.matches;
-        compactLayout.addEventListener('change', (event) => {
-            gestureGuide.open = !event.matches;
-        });
-
         document.addEventListener('keydown', (e) => {
+            if (letter.open) return;
+            if (e.key === 'Escape' && !controls.hidden) {
+                setGesturePanel(false);
+                return;
+            }
             if (openingTime !== null) {
                 if (e.key === 'Escape') finishOpening();
                 return;
@@ -2181,13 +1370,33 @@
         // ============================================
         async function init() {
             try {
+                // File URLs have opaque origins. Use origin-clean images for WebGL
+                // when opening the source folder directly. The standalone HTML
+                // already embeds the art, and HTTP loads the original WebPs.
+                if (location.protocol === 'file:' && document.querySelector('script[src^="winter-cards.js"]')) {
+                    await new Promise((resolve, reject) => {
+                        const script = document.createElement('script');
+                        script.src = 'winter-art/local-textures.js';
+                        script.onload = resolve;
+                        script.onerror = () => reject(new Error('本地贴图未加载，请打开独立版 Pink-Noel.html'));
+                        document.head.appendChild(script);
+                    });
+                }
                 // Initialize Three.js
                 startWinterBackdrop(backdropCanvas);
+                startNoelLandscape(backdropCanvas);
                 initThreeJS();
-                winterParticles = createWinterParticles(THREE, scene, CONFIG);
-                winterDecor = createWinterDecor(THREE, scene, CONFIG);
-                photoFrameParts = await createWinterFrameStyles(THREE, renderer);
-                createWinterCardArt().forEach(art => samplePhotoCards.push(createPhotoCard(new THREE.CanvasTexture(art))));
+                const village = loadWinterReflection(THREE);
+                winterParticles = createWinterParticles(THREE, scene, CONFIG, village);
+                placeWishStar();
+                winterDecor = createWinterDecor(THREE, scene, CONFIG, winterParticles.needleAnchors, village,
+                    winterParticles.garlandPath);
+                const [parts, prints] = await Promise.all([
+                    createWinterFrameStyles(THREE, renderer), createWinterCardArt()
+                ]);
+                photoFrameParts = parts;
+                prints.forEach(art => samplePhotoCards.push(createPhotoCard(new THREE.CanvasTexture(art))));
+                bindPhotoPicking(renderer.domElement);
                 setSceneMode('tree', '圣诞树已形成');
 
                 // Initialize Music Controls
