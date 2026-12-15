@@ -1,6 +1,6 @@
 // Paint only the changing light behind the existing snow, text shading and tree.
 // All coordinates are in the 1672 x 941 artwork, including the 68% portrait crop.
-function startNoelLandscape(snow) {
+function startNoelLandscape(snow,photo) {
     const scene = snow.parentNode;
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const panel = document.createElement('div');
@@ -8,7 +8,6 @@ function startNoelLandscape(snow) {
     panel.setAttribute('aria-hidden', 'true');
     const canvas = panel.appendChild(document.createElement('canvas'));
     canvas.style.cssText = 'display:block;width:100%;height:100%';
-    const photo = new Image();
     let gl, program, time, crop, frame, previous, elapsed = 0, ready = false;
     const vertex = `
         attribute vec2 point;
@@ -246,13 +245,14 @@ void main(){
         }
         frame = requestAnimationFrame(landscapeFrame);
     }
+    let playing=false;
     function resume() {
         cancelAnimationFrame(frame);
         previous=undefined;
         panel.hidden=motion.matches;
         if (motion.matches || document.hidden) return;
         initialize();
-        if (ready) {resize(); frame=requestAnimationFrame(landscapeFrame);}
+        if (ready) {resize(); if(playing) frame=requestAnimationFrame(landscapeFrame);}
     }
     canvas.addEventListener('webglcontextlost',e=>{
         e.preventDefault(); ready=false; panel.hidden=true; cancelAnimationFrame(frame);
@@ -267,8 +267,11 @@ void main(){
     });
     window.addEventListener('keyup',e=>{if(e.code==='KeyB') panel.style.visibility='';});
     window.addEventListener('blur',()=>panel.style.visibility='');
-    photo.onload=resume;
-    photo.src = THREE.DefaultLoadingManager.resolveURL('winter-art/lake.webp');
+    resume();
+    return () => {
+        playing=true;
+        if (ready && !motion.matches && !document.hidden) frame=requestAnimationFrame(landscapeFrame);
+    };
 }
 
 // Snow and distant points of light move independently of the steady camera.
@@ -504,7 +507,9 @@ function startWinterBackdrop(canvas) {
         }
         frame = requestAnimationFrame(snowfall);
     }
+    let playing=false;
     function setMotion() {
+        if(!playing)return;
         cancelAnimationFrame(frame);
         if (!reduced.matches && !document.hidden) frame = requestAnimationFrame(snowfall);
     }
@@ -512,5 +517,5 @@ function startWinterBackdrop(canvas) {
     document.addEventListener('visibilitychange', setMotion);
     reduced.addEventListener('change', setMotion);
     resize();
-    setMotion();
+    return () => {playing=true; setMotion();};
 }

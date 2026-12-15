@@ -225,13 +225,18 @@ function createOpeningDust(THREE, group, needleAnchors, garlandPath) {
                 float beat = seconds - delay;
                 float lift = smoothstep(-0.62, 2.08, beat);
                 float descentTime = 3.25 - 1.52 * tail;
-                float down = max(0.0, beat - 2.08) / descentTime;
+                // Round the crest so the tip turns into the first descending loop
+                // without a sudden reversal of its vertical and angular velocity.
+                float crown = beat - 2.08;
+                float ease = clamp(crown + .24, 0., .48);
+                float down = (ease * ease / .96 + max(0., crown - .24)) / descentTime;
                 float arrival = 2.08 + 3.25 * belowTip + 0.12 * tail + 0.16 * grain.z;
                 float gather = smoothstep(arrival - 0.38, arrival + 0.12, seconds);
                 float settle = smoothstep(arrival - 0.19, arrival + 0.17, seconds);
                 float angle = ribbonAngle(voice, beat, down);
                 float riseRadius = 1.57 + 0.24 * sin(angle * 1.5 - beat);
                 float radius = (1.0 - lift) * riseRadius + 0.09 + 1.38 * down;
+                radius -= .081 * (1.0 - smoothstep(0.0, .48, abs(crown)));
                 float y = mix(-1.53 + 0.30 * sin(angle + voice * 0.95), 1.79, lift) - 3.52 * down;
                 // Tight filaments sit inside a much wider spray of drifting sparks.
                 float feather = 0.013 + 0.17 * pow(grain.z, 5.0) + 0.024 * tail;
@@ -301,7 +306,8 @@ function createOpeningDust(THREE, group, needleAnchors, garlandPath) {
                 float head = 1.0 - smoothstep(0.0, 0.078, tail);
                 float travel = 0.26 + 0.46 * (1.0 - tail) + 0.48 * head;
                 float crest = smoothstep(0.02, 0.68, radius);
-                airy *= travel * mix(0.33, 1.18, crest);
+                // Reveal each trailing grain only as it reaches the incoming arc.
+                airy *= smoothstep(-.05,.14,beat) * travel * mix(0.33, 1.18, crest);
                 airy *= 1.0 + 0.8 * smoothstep(0.90, 1.0, grain.z);
                 #endif
                 opacity = mix(airy, woven * (0.83 + 0.17 * flicker), settle);

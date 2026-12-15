@@ -1,6 +1,6 @@
 /* Christmas ornaments for the winter scene, shared by its tree and scatter modes. */
 function loadWinterReflection(THREE) {
-    return new THREE.TextureLoader().load('winter-art/lake.webp');
+    return new THREE.TextureLoader().loadAsync('winter-art/lake.webp');
 }
 
 function createWinterDecor(THREE, scene, config, needleAnchors, village, garlandPath) {

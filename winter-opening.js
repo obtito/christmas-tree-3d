@@ -13,11 +13,35 @@ function createWinterOpening(THREE, renderer, camera, { needleAnchors, topperCen
     film.add(trails);
     const dust = createOpeningDust(THREE, trails, needleAnchors, garlandPath);
     const atmosphere = createOpeningAtmosphere(THREE, film, starTarget);
-    const handoffAt = 9.65;
+    const handoffAt = 8.55;
     const growthSeconds = 9.2;
-    const giftsAt = 17.8; // Last lamp arrives at the foot of the spiral.
+    const giftsAt = handoffAt + 8.15; // Last lamp arrives at the foot of the spiral.
     const duration = giftsAt + 3.4;
     let encoreTime = null;
+
+    function liftCue(t) {
+        const beat=t/handoffAt;
+        // Match the light's velocity to the first lamp as the outline fills.
+        const finalRate=7/(growthSeconds+.45);
+        return 5.8*beat+(handoffAt*finalRate-5.8)*beat*beat*(beat-1);
+    }
+
+    // Same lift and radius as the four zero-delay grains in the opening vertex shader.
+    // The screen-space trail follows these heads through the start of their ascent.
+    function traceLights(seconds,rotation,points,width,height) {
+        const beat=liftCue(seconds);
+        const lift=THREE.MathUtils.smoothstep(beat,-.62,2.08);
+        for(let k=0;k<4;k++) {
+            const angle=k*Math.PI*.5+3.58*beat+.38*Math.sin(beat*2.8+k);
+            const radius=(1-lift)*(1.57+.24*Math.sin(angle*1.5-beat))+.09;
+            const y=THREE.MathUtils.lerp(-1.53+.30*Math.sin(angle+k*.95),1.79,lift);
+            const p=points[k];
+            p.set(radius*Math.cos(angle-rotation),y,radius*Math.sin(angle-rotation));
+            p.applyMatrix4(film.matrixWorld).project(camera);
+            p.x=(p.x+1)*width*.5;
+            p.y=(1-p.y)*height*.5;
+        }
+    }
 
     function materializeAt(seconds) {
         return THREE.MathUtils.clamp((seconds - handoffAt) / growthSeconds, 0, 1);
@@ -34,8 +58,7 @@ function createWinterOpening(THREE, renderer, camera, { needleAnchors, topperCen
         const growth = foliageAt(materializeAt(seconds));
         // Give the ribbons a gentler lift, then wind down the tree a little
         // faster. The spark follows the same clock until the first lamp lights.
-        const t = seconds / handoffAt;
-        const cue = seconds < handoffAt ? 5.8 * t * (0.88 + 0.12 * t)
+        const cue = seconds < handoffAt ? liftCue(seconds)
             : 5.8 + 7 * (seconds - handoffAt) / (growthSeconds + 0.45);
         const parent = seconds >= handoffAt ? interactiveScene : scene;
         if (film.parent !== parent) parent.add(film);
@@ -47,7 +70,7 @@ function createWinterOpening(THREE, renderer, camera, { needleAnchors, topperCen
 
     renderer.compile(scene, camera);
     return {
-        duration, handoffAt, giftsAt, materializeAt, foliageAt, render,
+        duration, handoffAt, giftsAt, materializeAt, foliageAt, render, traceLights,
         // Play the same four rose-gold bursts again without moving the tree
         // or constructing hundreds of individual firework meshes on every tap.
         celebrate(interactiveScene) {

@@ -7,16 +7,120 @@
     <meta name="theme-color" content="#160d20">
     <link rel="preload" as="image" href="winter-art/lake.webp">
     <link rel="preload" as="font" type="font/ttf" href="winter-art/GreatVibes-Regular.ttf" crossorigin>
-    <link rel="stylesheet" href="winter.css">
+    <link rel="stylesheet" href="winter.css?v=20261216">
 </head>
 <body>
-    <!-- Loading Screen -->
-    <div id="loading">
-        <div class="spinner"></div>
-        <div id="loading-text">正在搭建圣诞场景…</div>
+    <div id="loading" role="status" aria-live="polite">
+        <div class="night-curtain" aria-hidden="true">
+            <div class="veil"></div>
+            <div class="frost"></div><div class="frost"></div><div class="frost"></div>
+        </div>
+        <div class="swing" aria-hidden="true">
+            <div class="lit"></div>
+            <div class="thread"></div>
+            <svg class="gem" viewBox="-100 -100 200 200" fill="none">
+                <defs>
+                    <linearGradient id="metal" x2="1" y2=".6">
+                        <stop stop-color="#de845c"/><stop offset=".3" stop-color="#fff5c7"/><stop offset=".6" stop-color="#ebaf71"/><stop offset=".87" stop-color="#fff8c9"/><stop offset="1" stop-color="#ce794c"/>
+                    </linearGradient>
+                    <linearGradient id="cut" x1=".2" x2=".7" y2="1">
+                        <stop stop-color="#fff8e3"/><stop offset=".36" stop-color="#ffc4c0"/><stop offset=".75" stop-color="#a3405f"/><stop offset="1" stop-color="#f6ac80"/>
+                    </linearGradient>
+                    <radialGradient id="ruby" cx=".36" cy=".28" r=".8">
+                        <stop stop-color="#ffddd2"/><stop offset=".29" stop-color="#f47082"/><stop offset=".8" stop-color="#930e3d"/><stop offset="1" stop-color="#ff956d"/>
+                    </radialGradient>
+                    <g id="ice-branch" stroke="url(#metal)" stroke-linejoin="round" stroke-linecap="round">
+                        <path d="M0 -4L-7 -34 0 -83 7 -34Z" fill="url(#cut)" stroke-width="2"/>
+                        <path d="M0 -14V-83L7 -34Z" fill="#ffe7b2" fill-opacity=".55" stroke-width=".75"/>
+                        <path d="M-24 -70L0 -43 24 -70M-27 -49L0 -24 27 -49" stroke-width="3.2"/>
+                        <path d="M-24 -70Q-22 -54 0 -43Q22 -54 24 -70M-27 -49Q-20 -30 0 -24Q20 -30 27 -49" stroke-width="1.35"/>
+                        <path d="M0 -90L5 -80 0 -71 -5 -80Z" stroke-width="1.6" fill="url(#cut)"/>
+                        <path d="M0 -85L2 -80 0 -76 -2 -80Z" fill="#fff6de" stroke="none"/>
+                        <circle cx="-23" cy="-68" r="3" fill="#fff0c6"/><circle cx="23" cy="-68" r="3" fill="#fff0c6"/>
+                        <circle cx="0" cy="-46" r="4.2" fill="url(#ruby)" stroke-width="1.7"/>
+                        <g transform="rotate(30)">
+                            <path d="M0 -18V-53M0 -65L5 -55 0 -45 -5 -55Z" stroke-width="1.5" fill="url(#cut)"/>
+                            <circle cy="-73" r="1.7" fill="#ffdfaa"/>
+                            <path d="M0 -41L11 -22 0 -12 -11 -22Z" stroke-width="1.2" fill="#8e3453"/>
+                            <path d="M0 -39L0 -13 -9 -22Z" fill="#fac3ad" stroke="none"/>
+                        </g>
+                    </g>
+                </defs>
+                <circle cy="-93" r="4" stroke="#edc899" stroke-width="2"/>
+                <use href="#ice-branch"/><use href="#ice-branch" transform="rotate(60)"/><use href="#ice-branch" transform="rotate(120)"/>
+                <use href="#ice-branch" transform="rotate(180)"/><use href="#ice-branch" transform="rotate(240)"/><use href="#ice-branch" transform="rotate(300)"/>
+                <circle r="19" stroke="url(#metal)" stroke-width="3" fill="#a83a4d"/>
+                <circle r="15" fill="url(#ruby)" stroke="#ffdb95" stroke-width="1.2"/>
+                <path d="M0 -14L3 -4 13 0 3 3 0 14 -3 3 -13 0 -3 -4Z" fill="#fff8d4"/>
+            </svg>
+            <div class="spark"></div>
+        </div>
+        <div class="signature">
+            <div class="name">Pink Noël</div>
+            <div class="indicators">
+                <div class="readout"><span id="loading-text">正在点亮冬夜</span></div>
+                <div class="marks" aria-hidden="true"><b></b><b></b><b></b></div>
+            </div>
+            <div class="clock" aria-hidden="true">
+                <i><svg viewBox="0 0 100 22" fill="none">
+                    <path d="M0 11 C38 11 46 11 57 11 C68 11 71 4 75 7 C80 11 64 19 57 13 C51 8 64 5 71 9 Q75 11 85 11" stroke="#ffc78f" opacity=".75" stroke-width=".85"/>
+                    <path d="M0 11 L39 10 L50 11 L39 12Z" fill="#ffcf9e"/>
+                    <g class="jewels" fill="#ffe9c0"><path d="M89 2 Q89 10 96 11 Q89 12 89 20 Q89 12 82 11 Q89 10 89 2"/><circle cx="99" cy="11" r="1.2"/></g>
+                </svg></i>
+                <span style="--index:0"><svg class="numeral" viewBox="0 0 84 92" xmlns="http://www.w3.org/2000/svg"><title>3</title>
+                    <defs>
+                        <linearGradient id="ink-3" x1="0" y1="0" x2=".35" y2="1">
+                            <stop stop-color="#ffce96"/><stop offset=".29" stop-color="#fffdef"/><stop offset=".53" stop-color="#ffcf90"/>
+                            <stop offset=".74" stop-color="#fff4cc"/><stop offset="1" stop-color="#ffcbaf"/>
+                        </linearGradient>
+                        <mask id="pen-3" maskUnits="userSpaceOnUse" x="-4" y="-4" width="96" height="104">
+                            <path class="pen" pathLength="1" d="M24 23 C20 9 60 0 65 17 C68 32 40 45 29 46 C34 44 58 37 59 56 C58 75 35 86 20 83 Q4 80 18 69"/>
+                        </mask>
+                    </defs>
+                    <path class="silk" d="M22 28 C15 26 20 13 34 9 C51 3 72 7 70 21 C68 32 55 40 43 43 C58 43 67 50 64 60 C61 76 40 86 24 85 C12 84 6 77 11 69 C14 64 22 62 24 67 C26 71 21 75 17 74 C12 74 12 80 22 82 C36 85 53 72 54 57 C55 49 50 44 40 45 L30 48 C27 49 25 46 29 44 C32 42 38 43 42 41 C52 37 60 27 60 18 C60 9 51 7 41 10 C32 12 26 18 30 21 C34 26 27 31 22 28Z"/>
+                    <path fill="url(#ink-3)" mask="url(#pen-3)" d="M22 28 C15 26 20 13 34 9 C51 3 72 7 70 21 C68 32 55 40 43 43 C58 43 67 50 64 60 C61 76 40 86 24 85 C12 84 6 77 11 69 C14 64 22 62 24 67 C26 71 21 75 17 74 C12 74 12 80 22 82 C36 85 53 72 54 57 C55 49 50 44 40 45 L30 48 C27 49 25 46 29 44 C32 42 38 43 42 41 C52 37 60 27 60 18 C60 9 51 7 41 10 C32 12 26 18 30 21 C34 26 27 31 22 28Z"/>
+                    <g transform="translate(60 18)"><path class="sparkle" fill="#fffbe5" d="M0 -15 Q.7 -1.4 12 0 Q.7 1.4 0 15 Q-.7 1.4 -12 0 Q-.7 -1.4 0 -15"/></g>
+                </svg></span>
+                <span style="--index:1"><svg class="numeral" viewBox="0 0 84 92" xmlns="http://www.w3.org/2000/svg"><title>2</title>
+                    <defs>
+                        <linearGradient id="ink-2" x1="0" y1="0" x2=".35" y2="1">
+                            <stop stop-color="#ffce96"/><stop offset=".29" stop-color="#fffdef"/><stop offset=".53" stop-color="#ffcf90"/>
+                            <stop offset=".74" stop-color="#fff4cc"/><stop offset="1" stop-color="#ffcbaf"/>
+                        </linearGradient>
+                        <mask id="pen-2" maskUnits="userSpaceOnUse" x="-4" y="-4" width="96" height="104">
+                            <path class="pen" pathLength="1" d="M23 28 C16 19 36 4 51 8 C78 11 69 33 45 49 Q17 69 9 81 C31 58 60 98 75 66"/>
+                        </mask>
+                    </defs>
+                    <path class="silk" d="M19 30 C12 22 27 8 44 6 C63 4 77 13 70 29 C65 41 51 47 37 56 Q21 66 16 74 C31 63 43 70 54 73 C63 76 69 74 75 65 Q78 62 77 66 C73 77 65 85 54 83 C38 82 26 69 14 79 C11 83 10 85 7 83 C5 81 12 73 17 68 C36 51 59 39 61 23 C63 10 52 6 39 10 C28 13 22 20 26 22 C36 26 25 37 19 30Z"/>
+                    <path fill="url(#ink-2)" mask="url(#pen-2)" d="M19 30 C12 22 27 8 44 6 C63 4 77 13 70 29 C65 41 51 47 37 56 Q21 66 16 74 C31 63 43 70 54 73 C63 76 69 74 75 65 Q78 62 77 66 C73 77 65 85 54 83 C38 82 26 69 14 79 C11 83 10 85 7 83 C5 81 12 73 17 68 C36 51 59 39 61 23 C63 10 52 6 39 10 C28 13 22 20 26 22 C36 26 25 37 19 30Z"/>
+                    <g transform="translate(61 21)"><path class="sparkle" fill="#fffbe5" d="M0 -15 Q.7 -1.4 12 0 Q.7 1.4 0 15 Q-.7 1.4 -12 0 Q-.7 -1.4 0 -15"/></g>
+                </svg></span>
+                <span style="--index:2"><svg class="numeral" viewBox="0 0 84 92" xmlns="http://www.w3.org/2000/svg"><title>1</title>
+                    <defs>
+                        <linearGradient id="ink-1" x1="0" y1="0" x2=".35" y2="1">
+                            <stop stop-color="#ffce96"/><stop offset=".29" stop-color="#fffdef"/><stop offset=".53" stop-color="#ffcf90"/>
+                            <stop offset=".74" stop-color="#fff4cc"/><stop offset="1" stop-color="#ffcbaf"/>
+                        </linearGradient>
+                        <mask id="pen-1" maskUnits="userSpaceOnUse" x="-4" y="-4" width="96" height="104">
+                            <path class="pen" pathLength="1" d="M23 30 Q51 17 62 8 L30 77 M6 83 Q17 77 30 79 Q55 82 63 73"/>
+                        </mask>
+                    </defs>
+                    <path class="silk" d="M23 29 C36 23 51 14 62 6 Q64 5 65 7 C55 31 43 55 34 77 C46 77 51 77 63 72 Q65 72 64 74 C55 82 43 84 32 82 C20 80 14 80 6 84 Q3 85 5 82 C9 78 17 76 24 76 L49 21 Q32 29 23 31 Q20 31 23 29Z"/>
+                    <path fill="url(#ink-1)" mask="url(#pen-1)" d="M23 29 C36 23 51 14 62 6 Q64 5 65 7 C55 31 43 55 34 77 C46 77 51 77 63 72 Q65 72 64 74 C55 82 43 84 32 82 C20 80 14 80 6 84 Q3 85 5 82 C9 78 17 76 24 76 L49 21 Q32 29 23 31 Q20 31 23 29Z"/>
+                    <g transform="translate(60 12)"><path class="sparkle" fill="#fffbe5" d="M0 -15 Q.7 -1.4 12 0 Q.7 1.4 0 15 Q-.7 1.4 -12 0 Q-.7 -1.4 0 -15"/></g>
+                </svg></span>
+                <i><svg viewBox="0 0 100 22" fill="none">
+                    <path d="M0 11 C38 11 46 11 57 11 C68 11 71 4 75 7 C80 11 64 19 57 13 C51 8 64 5 71 9 Q75 11 85 11" stroke="#ffc78f" opacity=".75" stroke-width=".85"/>
+                    <path d="M0 11 L39 10 L50 11 L39 12Z" fill="#ffcf9e"/>
+                    <g class="jewels" fill="#ffe9c0"><path d="M89 2 Q89 10 96 11 Q89 12 89 20 Q89 12 82 11 Q89 10 89 2"/><circle cx="99" cy="11" r="1.2"/></g>
+                </svg></i>
+            </div>
+            <button hidden class="retry" onclick="location.reload()">重新加载</button>
+        </div>
     </div>
+    <script src="winter-pendant.js?v=20261216"></script>
 
-    <audio id="xmas-music" crossorigin="anonymous" loop>
+    <audio preload="none" id="xmas-music" crossorigin="anonymous" loop>
         <source src="Snowfall%20Serenade.mp3" type="audio/mpeg">
         <source src="https://cdn.pixabay.com/download/audio/2021/11/23/audio_5291c4ea24.mp3" type="audio/mpeg">
         <!-- Fallback source -->
@@ -27,7 +131,7 @@
     <div id="canvas-container" aria-hidden="true">
         <canvas id="winter-backdrop"></canvas>
     </div>
-    <main id="ui-overlay">
+    <main id="ui-overlay" inert>
         <header id="header">
             <div class="brand" aria-label="Pink Noël">
                 <span class="detective-mark" aria-hidden="true">
@@ -144,17 +248,17 @@
     <!-- Three.js and Dependencies -->
     <script src="vendor/three-r128.min.js"></script>
 
-    <script src="winter-backdrop.js?v=20261214"></script>
+    <script src="winter-backdrop.js?v=20261216"></script>
     <script src="winter-particles.js?v=20261214"></script>
     <script src="winter-gifts.js"></script>
-    <script src="winter-decor.js?v=20261214"></script>
+    <script src="winter-decor.js?v=20261216"></script>
     <script src="winter-cards.js?v=20261214"></script>
     <script src="winter-frame-wood.js"></script>
     <script src="winter-frame-metal.js"></script>
     <script src="winter-frame.js"></script>
-    <script src="winter-opening-dust.js?v=20261214"></script>
+    <script src="winter-opening-dust.js?v=20261216"></script>
     <script src="winter-opening-atmosphere.js?v=20261214"></script>
-    <script src="winter-opening.js?v=20261214"></script>
+    <script src="winter-opening.js?v=20261216"></script>
 
     <script>
         // ============================================
@@ -1167,7 +1271,7 @@
 
         function updateOpening(timestamp) {
             if (openingTime === null || document.hidden) return;
-            if (openingLastFrame !== null) openingTime += (timestamp - openingLastFrame) / 1000;
+            if (openingLastFrame !== null) openingTime += Math.max(0, timestamp - openingLastFrame) / 1000;
             openingLastFrame = timestamp;
             if (openingTime >= winterOpening.duration) finishOpening();
         }
@@ -1226,6 +1330,9 @@
 
         function animate(timestamp) {
             requestAnimationFrame(animate);
+            drawScene(timestamp);
+        }
+        function drawScene(timestamp) {
             const time = timestamp * 0.001;
             const delta = lastFrameTime ? Math.min(time - lastFrameTime, 0.05) : 1 / 60;
             lastFrameTime = time;
@@ -1332,6 +1439,7 @@
         });
 
         document.addEventListener('keydown', (e) => {
+            if(document.getElementById('ui-overlay').inert)return;
             if (letter.open) return;
             if (e.key === 'Escape' && !controls.hidden) {
                 setGesturePanel(false);
@@ -1382,38 +1490,72 @@
                         document.head.appendChild(script);
                     });
                 }
-                // Initialize Three.js
-                startWinterBackdrop(backdropCanvas);
-                startNoelLandscape(backdropCanvas);
+                // Let the compositor present the pendant before building meshes.
+                const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+                const breathe=async()=>{await nextFrame(); await new Promise(r=>setTimeout(r,0));};
+                await breathe();
                 initThreeJS();
-                const village = loadWinterReflection(THREE);
+                prelude.step(0);
+                // Load photos, environment and frame materials together.
+                const resources=Promise.all([
+                    createWinterFrameStyles(THREE, renderer), createWinterCardArt(),
+                    loadWinterReflection(THREE), document.fonts.ready
+                ]).then(value=>({value}),error=>({error}));
+                await breathe();
+                const assets=await resources;
+                if(assets.error)throw assets.error;
+                const [parts,prints,village]=assets.value;
+                photoFrameParts=parts;
+                prelude.step(1);
+                await breathe();
                 winterParticles = createWinterParticles(THREE, scene, CONFIG, village);
                 placeWishStar();
+                await breathe();
                 winterDecor = createWinterDecor(THREE, scene, CONFIG, winterParticles.needleAnchors, village,
                     winterParticles.garlandPath);
-                const [parts, prints] = await Promise.all([
-                    createWinterFrameStyles(THREE, renderer), createWinterCardArt()
-                ]);
-                photoFrameParts = parts;
+                await breathe();
                 prints.forEach(art => samplePhotoCards.push(createPhotoCard(new THREE.CanvasTexture(art))));
                 bindPhotoPicking(renderer.domElement);
                 setSceneMode('tree', '圣诞树已形成');
-
-                // Initialize Music Controls
                 initMusic();
-
+                await breathe();
                 winterOpening = createWinterOpening(THREE, renderer, camera, winterParticles);
                 gestureDust = winterOpening.createGestureDust(scene);
-                // Warm both scenes before the first visible frame.
+                await breathe();
                 renderer.compile(scene, camera);
-                if (reducedMotion.matches) finishOpening();
-                else beginOpening();
+                await breathe();
+                // Render both passes behind the cover so texture uploads happen before the reveal.
+                finishOpening();
+                drawScene(performance.now());
+                await breathe();
+                const playSnow=startWinterBackdrop(backdropCanvas);
+                const playSky=startNoelLandscape(backdropCanvas,village.image);
+                await breathe();
+                if(!reducedMotion.matches) {
+                    beginOpening();
+                    winterOpening.render(0,scene,0);
+                }
+                await nextFrame();
+                await nextFrame();
+                if(renderer.getContext().isContextLost())throw Error('WebGL context lost');
+                const cover=document.getElementById('loading');
+                const flight=reducedMotion.matches ? null : createPendantTransfer(cover,winterOpening,camera,renderer);
+                await prelude.enter();
+                if(flight&&!reducedMotion.matches&&openingTime!==null){
+                    openingTime=await flight.play(reducedMotion,playSky,playSnow);
+                    openingLastFrame=flight.lastTick;
+                }else{
+                    playSnow?.();
+                    playSky?.();
+                }
+                if(reducedMotion.matches&&openingTime!==null)finishOpening();
+                cover.remove();
+                document.getElementById('ui-overlay').inert=false;
+                lastFrameTime=0;
                 requestAnimationFrame(animate);
-                document.getElementById('loading').style.display = 'none';
-
             } catch (error) {
                 console.error('Initialization error:', error);
-                document.getElementById('loading-text').textContent = '错误: ' + error.message;
+                prelude.fail();
             }
         }
 
